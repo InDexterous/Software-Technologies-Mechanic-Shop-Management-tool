@@ -37,6 +37,16 @@ class AppUsersManager(BaseUserManager):
 
         return user
 
+    def create_superuser(self, username, password=None, **extra_fields):
+        extra_fields.setdefault('role', 'OWNER')
+        extra_fields.setdefault('is_active', True)
+
+        return self.create_user(
+            username=username,
+            password=password,
+            **extra_fields
+        )
+
 
 class AppUsers(AbstractBaseUser):
 
