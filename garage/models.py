@@ -6,7 +6,10 @@
 #   * Remove `managed = False` lines if you wish to allow Django to create, modify, and delete the table
 # Feel free to rename the models, but don't rename db_table values or field names.
 from django.db import models
-from django.contrib.auth.models import AbstractBaseUser, BaseUserManager
+from django.contrib.auth.models import (
+    AbstractBaseUser,
+    BaseUserManager,
+    )
 from django.utils import timezone
 
 class AppUsersManager(BaseUserManager):
@@ -14,6 +17,15 @@ class AppUsersManager(BaseUserManager):
     def create_user(self, username, password=None, **extra_fields):
         if not username:
             raise ValueError("Username is required")
+
+        if not password:
+            raise ValueError("Password is required")
+
+        now = timezone.now()
+
+        extra_fields.setdefault('created_at', now)
+        extra_fields.setdefault('updated_at', now)
+        extra_fields.setdefault('is_active', True)
 
         user = self.model(
             username=username,
@@ -25,15 +37,6 @@ class AppUsersManager(BaseUserManager):
 
         return user
 
-    def create_superuser(self, username, password=None, **extra_fields):
-        extra_fields.setdefault('role', 'OWNER')
-        extra_fields.setdefault('is_active', True)
-
-        return self.create_user(
-            username=username,
-            password=password,
-            **extra_fields
-        )
 
 class AppUsers(AbstractBaseUser):
 
@@ -64,7 +67,10 @@ class AppUsers(AbstractBaseUser):
     created_at = models.DateTimeField()
     updated_at = models.DateTimeField()
 
-    last_login = None
+    last_login = models.DateTimeField(
+    blank=True,
+    null=True
+)
 
     objects = AppUsersManager()
 
