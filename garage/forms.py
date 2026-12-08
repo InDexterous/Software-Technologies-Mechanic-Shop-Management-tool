@@ -1,8 +1,18 @@
 from django import forms
-from .models import WorkOrders, Customers, Vehicles
+from .models import (WorkOrders,Customers,Vehicles,WorkOrderTasks,Parts,WorkOrderParts,)
 from django.utils import timezone
 
 class WorkOrderForm(forms.ModelForm):
+    odometer_km = forms.IntegerField(
+        label="Χιλιόμετρα",
+        min_value=0,
+        error_messages={
+            "required": "Συμπλήρωσε τα χιλιόμετρα.",
+            "invalid": "Τα χιλιόμετρα πρέπει να είναι ακέραιος αριθμός.",
+            "min_value": "Τα χιλιόμετρα δεν μπορεί να είναι αρνητικά.",
+        },
+    )
+
     class Meta:
         model = WorkOrders
         fields = [
@@ -12,11 +22,34 @@ class WorkOrderForm(forms.ModelForm):
             "customer_complaint",
             "diagnosis",
         ]
+
+        labels = {
+            "vehicle": "Όχημα",
+            "odometer_km": "Χιλιόμετρα",
+            "odometer_reason": "Αιτία καταγραφής χιλιομέτρων",
+            "customer_complaint": "Παράπονο πελάτη",
+            "diagnosis": "Διάγνωση",
+        }
+
         widgets = {
-            "odometer_reason": forms.TextInput(attrs={"placeholder": "Αιτία καταγραφής χιλιομέτρων, αν χρειάζεται"}),
+            "odometer_reason": forms.TextInput(
+                attrs={"placeholder": "Αιτία καταγραφής χιλιομέτρων, αν χρειάζεται"}
+            ),
             "customer_complaint": forms.Textarea(attrs={"rows": 3}),
             "diagnosis": forms.Textarea(attrs={"rows": 3}),
         }
+
+    def clean_vehicle(self):
+        vehicle = self.cleaned_data.get("vehicle")
+        if vehicle is None:
+            raise forms.ValidationError("Επίλεξε όχημα.")
+        return vehicle
+
+    def clean_customer_complaint(self):
+        complaint = self.cleaned_data.get("customer_complaint")
+        if not complaint or not complaint.strip():
+            raise forms.ValidationError("Συμπλήρωσε το παράπονο του πελάτη.")
+        return complaint.strip()
 
 class CustomerForm(forms.ModelForm):
     tax_number = forms.CharField(
@@ -83,20 +116,18 @@ class VehicleForm(forms.ModelForm):
     )
 
     fuel = forms.ChoiceField(
-        label="Καύσιμο",
-        choices=[
-            ("", "Επιλέξτε καύσιμο"),
-            ("Βενζίνη", "Βενζίνη"),
-            ("Diesel", "Πετρέλαιο (Diesel)"),
-            ("LPG", "Υγραέριο (LPG)"),
-            ("CNG", "Φυσικό αέριο (CNG)"),
-            ("Ηλεκτρικό", "Ηλεκτρικό"),
-            ("Υβριδικό", "Υβριδικό (βενζίνη/ηλεκτρικό)"),
-            ("Plug-in υβριδικό", "Plug-in υβριδικό"),
-            ("Υδρογόνο", "Υδρογόνο"),
-            ("Άλλο", "Άλλο"),
-        ],
-    )
+    label="Καύσιμο",
+    choices=[
+        ("", "Επιλέξτε καύσιμο"),
+        ("PETROL", "Βενζίνη"),
+        ("DIESEL", "Πετρέλαιο (Diesel)"),
+        ("LPG", "Υγραέριο (LPG)"),
+        ("CNG", "Φυσικό αέριο (CNG)"),
+        ("HYBRID", "Υβριδικό"),
+        ("ELECTRIC", "Ηλεκτρικό"),
+        ("OTHER", "Άλλο"),
+    ],
+)
 
     class Meta:
         model = Vehicles
@@ -173,3 +204,66 @@ class VehicleForm(forms.ModelForm):
             raise forms.ValidationError("Ο κυβισμός δεν μπορεί να είναι αρνητικός.")
 
         return engine_cc
+
+class WorkOrderDiagnosisForm(forms.ModelForm):
+    class Meta:
+        model = WorkOrders
+        fields = ["diagnosis"]
+        labels = {
+            "diagnosis": "Διάγνωση μηχανικού",
+        }
+        widgets = {
+            "diagnosis": forms.Textarea(attrs={"rows": 4}),
+        }
+
+class WorkOrderTaskForm(forms.ModelForm):
+    class Meta:
+        model = WorkOrderTasks
+        fields = ["task_description"]
+        labels = {
+            "task_description": "Περιγραφή εργασίας",
+        }
+        widgets = {
+            "task_description": forms.Textarea(attrs={"rows": 3}),
+        }
+
+    def clean_task_description(self):
+        description = self.cleaned_data.get("task_description", "").strip()
+
+        if not description:
+            raise forms.ValidationError("Συμπλήρωσε την περιγραφή της εργασίας.")
+
+        return description
+
+class WorkOrderPartForm(forms.ModelForm):
+    part = forms.ModelChoiceField(
+        queryset=Parts.objects.filter(is_active=True).order_by("description"),
+        label="Ανταλλακτικό",
+        empty_label="Επίλεξε ανταλλακτικό",
+    )
+
+    quantity = forms.DecimalField(
+        label="Ποσότητα",
+        min_value=0.01,
+        max_digits=10,
+        decimal_places=2,
+    )
+
+    class Meta:
+        model = WorkOrderParts
+        fields = ["part", "quantity", "work_order_task"]
+        labels = {
+            "work_order_task": "Εργασία (προαιρετικά)",
+        }
+
+    def __init__(self, *args, work_order=None, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        self.fields["work_order_task"].required = False
+
+        if work_order is not None:
+            self.fields["work_order_task"].queryset = (
+                WorkOrderTasks.objects.filter(work_order=work_order)
+            )
+        else:
+            self.fields["work_order_task"].queryset = WorkOrderTasks.objects.none()

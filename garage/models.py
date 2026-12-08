@@ -207,6 +207,8 @@ class Parts(models.Model):
     class Meta:
         managed = False
         db_table = 'parts'
+    def __str__(self):
+        return self.description
 
 
 class ServiceTemplateParts(models.Model):
@@ -252,7 +254,7 @@ class Vehicles(models.Model):
     make = models.CharField(max_length=40)
     model = models.CharField(max_length=50)
     first_registration_date = models.DateField()
-    fuel = models.TextField()  # This field type is a guess.
+    fuel = models.CharField(max_length=20)
     engine_cc = models.IntegerField()
     engine_number = models.CharField(max_length=25, blank=True, null=True)
     created_at = models.DateTimeField()
@@ -261,6 +263,8 @@ class Vehicles(models.Model):
     class Meta:
         managed = False
         db_table = 'vehicles'
+    def __str__(self):
+        return f"{self.make} {self.model} ({self.registration_no})"
 
 class WorkOrderTasks(models.Model):
     work_order_task_id = models.BigAutoField(primary_key=True)
@@ -273,6 +277,8 @@ class WorkOrderTasks(models.Model):
     class Meta:
         managed = False
         db_table = 'work_order_tasks'
+    def __str__(self):
+        return self.task_description
 
 class WorkOrderNotes(models.Model):
     note_id = models.BigAutoField(primary_key=True)

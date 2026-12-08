@@ -1,0 +1,29 @@
+<h1>Διάγνωση δελτίου εργασίας #{{ work_order.work_order_id }}</h1>
+
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Αποθήκευση διάγνωσης</button>
+</form>
+
+<h2>Καταχωρισμένες εργασίες</h2>
+
+{% if tasks %}
+    <ul>
+        {% for task in tasks %}
+            <li>{{ task.task_description }} — {{ task.status }}</li>
+        {% endfor %}
+    </ul>
+{% else %}
+    <p>Δεν έχουν καταχωριστεί εργασίες.</p>
+{% endif %}
+
+<p>
+    <a href="{% url 'add_work_order_task' work_order.work_order_id %}">
+        Προσθήκη εργασίας
+    </a>
+</p>
+
+<p>
+    <a href="{% url 'work_order_list' %}">Επιστροφή στα δελτία</a>
+</p>

@@ -1,0 +1,32 @@
+<h1>Προσθήκη ανταλλακτικού στο δελτίο #{{ work_order.work_order_id }}</h1>
+
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Αποθήκευση ανταλλακτικού</button>
+</form>
+
+<h2>Καταχωρισμένα ανταλλακτικά</h2>
+
+{% if parts %}
+    <ul>
+        {% for item in parts %}
+            <li>
+                {{ item.part.description }} —
+                Ποσότητα: {{ item.quantity }} —
+                Τιμή μονάδας: {{ item.unit_price_snapshot }} €
+                {% if item.work_order_task %}
+                    — Εργασία: {{ item.work_order_task.task_description }}
+                {% endif %}
+            </li>
+        {% endfor %}
+    </ul>
+{% else %}
+    <p>Δεν έχουν καταχωριστεί ανταλλακτικά.</p>
+{% endif %}
+
+<p>
+    <a href="{% url 'edit_work_order_diagnosis' work_order.work_order_id %}">
+        Επιστροφή στη διάγνωση
+    </a>
+</p>

@@ -1,0 +1,16 @@
+<h1>Δελτία εργασίας</h1>
+
+<ul>
+    {% for order in work_orders %}
+        <li>
+            Δελτίο #{{ order.work_order_id }} —
+            {{ order.vehicle }} —
+            {{ order.status }}
+            <a href="{% url 'edit_work_order_diagnosis' order.work_order_id %}">
+                Άνοιγμα διάγνωσης
+            </a>
+        </li>
+    {% empty %}
+        <li>Δεν υπάρχουν δελτία εργασίας.</li>
+    {% endfor %}
+</ul>
