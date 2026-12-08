@@ -1,5 +1,5 @@
 from django import forms
-from .models import WorkOrders
+from .models import WorkOrders, Customers, Vehicles
 
 
 class WorkOrderForm(forms.ModelForm):
@@ -17,3 +17,30 @@ class WorkOrderForm(forms.ModelForm):
             "customer_complaint": forms.Textarea(attrs={"rows": 3}),
             "diagnosis": forms.Textarea(attrs={"rows": 3}),
         }
+
+class CustomerForm(forms.ModelForm):
+    class Meta:
+        model = Customers
+        fields = [
+            "full_name",
+            "tax_number",
+            "phone",
+            "email",
+            "address",
+        ]
+
+
+class VehicleForm(forms.ModelForm):
+    class Meta:
+        model = Vehicles
+        fields = [
+            "customer",
+            "registration_no",
+            "vin",
+            "make",
+            "model",
+            "first_registration_date",
+            "fuel",
+            "engine_cc",
+            "engine_number",
+        ]
