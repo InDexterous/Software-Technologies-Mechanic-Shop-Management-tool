@@ -170,6 +170,7 @@ class EmailNotifications(models.Model):
 class LaborEntries(models.Model):
     labor_entry_id = models.BigAutoField(primary_key=True)
     work_order = models.ForeignKey('WorkOrders', models.DB_CASCADE)
+    work_order_task = models.ForeignKey('WorkOrderTasks',models.DB_CASCADE,blank=True,null=True)
     mechanic = models.ForeignKey(AppUsers, models.DB_SET_NULL, blank=True, null=True)
     description = models.CharField(max_length=500)
     hours = models.DecimalField(max_digits=7, decimal_places=2)
@@ -207,8 +208,8 @@ class Parts(models.Model):
 
 
 class ServiceTemplateParts(models.Model):
-    pk = models.CompositePrimaryKey('template_id', 'part_id')
-    template = models.ForeignKey('ServiceTemplates', models.DB_CASCADE)
+    pk = models.CompositePrimaryKey('template_task', 'part')
+    template_task = models.ForeignKey('ServiceTemplateTasks',models.DB_CASCADE)
     part = models.ForeignKey(Parts, models.DO_NOTHING)
     quantity = models.DecimalField(max_digits=10, decimal_places=2)
 
@@ -259,6 +260,17 @@ class Vehicles(models.Model):
         managed = False
         db_table = 'vehicles'
 
+class WorkOrderTasks(models.Model):
+    work_order_task_id = models.BigAutoField(primary_key=True)
+    work_order = models.ForeignKey('WorkOrders',models.DB_CASCADE)
+    task_description = models.CharField(max_length=500)
+    status = models.CharField(max_length=20, default='PENDING')
+    created_at = models.DateTimeField()
+    updated_at = models.DateTimeField()
+
+    class Meta:
+        managed = False
+        db_table = 'work_order_tasks'
 
 class WorkOrderNotes(models.Model):
     note_id = models.BigAutoField(primary_key=True)
@@ -276,6 +288,7 @@ class WorkOrderNotes(models.Model):
 
 class WorkOrderParts(models.Model):
     work_order_part_id = models.BigAutoField(primary_key=True)
+    work_order_task = models.ForeignKey('WorkOrderTasks',models.DB_CASCADE,blank=True,null=True)
     work_order = models.ForeignKey('WorkOrders', models.DB_CASCADE)
     part = models.ForeignKey(Parts, models.DO_NOTHING)
     quantity = models.DecimalField(max_digits=10, decimal_places=2)
@@ -284,7 +297,7 @@ class WorkOrderParts(models.Model):
     class Meta:
         managed = False
         db_table = 'work_order_parts'
-        unique_together = (('work_order', 'part'),)
+        unique_together = (('work_order_task', 'part'),)
 
 
 class WorkOrderPhotos(models.Model):
