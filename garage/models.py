@@ -146,6 +146,8 @@ class Customers(models.Model):
     class Meta:
         managed = False
         db_table = 'customers'
+    def __str__(self):
+        return self.full_name
 
 
 class EmailNotifications(models.Model):
