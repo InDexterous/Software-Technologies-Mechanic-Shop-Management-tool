@@ -274,6 +274,21 @@ class WorkOrderTasks(models.Model):
     created_at = models.DateTimeField()
     updated_at = models.DateTimeField()
 
+    mechanic = models.ForeignKey(
+    'AppUsers',
+    models.DB_SET_NULL,
+    null=True,
+    blank=True,
+    db_column='mechanic_id',
+    related_name='assigned_work_order_tasks'
+)
+
+    hours_worked = models.DecimalField(
+    max_digits=6,
+    decimal_places=2,
+    default=0
+)
+
     class Meta:
         managed = False
         db_table = 'work_order_tasks'

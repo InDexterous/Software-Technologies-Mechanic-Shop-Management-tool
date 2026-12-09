@@ -10,7 +10,11 @@
 {% if tasks %}
     <ul>
         {% for task in tasks %}
-            <li>{{ task.task_description }} — {{ task.status }}</li>
+            <li>
+    {{ task.task_description }} — {{ task.status }}
+    — Τεχνικός: {{ task.mechanic|default:"Δεν έχει οριστεί" }}
+    — Ώρες: {{ task.hours_worked }}
+</li>
         {% endfor %}
     </ul>
 {% else %}

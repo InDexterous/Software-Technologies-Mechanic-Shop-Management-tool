@@ -1,5 +1,5 @@
 from django import forms
-from .models import (WorkOrders,Customers,Vehicles,WorkOrderTasks,Parts,WorkOrderParts,)
+from .models import (WorkOrders,Customers,Vehicles,WorkOrderTasks,Parts,WorkOrderParts,AppUsers)
 from django.utils import timezone
 
 ODOMETER_REASON_CHOICES = [
@@ -285,9 +285,24 @@ class WorkOrderDiagnosisForm(forms.ModelForm):
         }
 
 class WorkOrderTaskForm(forms.ModelForm):
+    mechanic = forms.ModelChoiceField(
+        queryset=AppUsers.objects.filter(role="MECHANIC", is_active=True).order_by("full_name"),
+        label="Τεχνικός",
+        required=False,
+        empty_label="Επίλεξε τεχνικό",
+    )
+
+    hours_worked = forms.DecimalField(
+        label="Ώρες εργασίας",
+        min_value=0,
+        max_digits=6,
+        decimal_places=2,
+        required=True,
+    )
+
     class Meta:
         model = WorkOrderTasks
-        fields = ["task_description"]
+        fields = ["task_description", "mechanic", "hours_worked"]
         labels = {
             "task_description": "Περιγραφή εργασίας",
         }
