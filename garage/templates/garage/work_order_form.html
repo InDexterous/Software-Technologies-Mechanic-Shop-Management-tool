@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Νέα εντολή εργασίας</title>
+</head>
+<body>
+    <h1>Νέα εντολή εργασίας</h1>
+
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+
+        <button type="submit">Δημιουργία εντολής</button>
+    </form>
+</body>
+</html>

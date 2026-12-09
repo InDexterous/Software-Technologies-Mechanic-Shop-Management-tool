@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <title>Νέος πελάτης</title>
+</head>
+<body>
+    <h1>Νέος πελάτης</h1>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Αποθήκευση πελάτη</button>
+    </form>
+</body>
+</html>

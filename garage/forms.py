@@ -1,0 +1,358 @@
+from django import forms
+from .models import (WorkOrders,Customers,Vehicles,WorkOrderTasks,Parts,WorkOrderParts,)
+from django.utils import timezone
+
+ODOMETER_REASON_CHOICES = [
+    ("", "— Επίλεξε αιτιολογία —"),
+    ("Λανθασμένη προηγούμενη καταχώριση", "Λανθασμένη προηγούμενη καταχώριση"),
+    (
+        "Αντικατάσταση ή επισκευή πίνακα οργάνων",
+        "Αντικατάσταση ή επισκευή πίνακα οργάνων",
+    ),
+    ("Αλλαγή ή επισκευή κοντέρ", "Αλλαγή ή επισκευή κοντέρ"),
+    ("Αλλαγή μονάδας μέτρησης", "Αλλαγή μονάδας μέτρησης"),
+    ("OTHER", "Άλλο"),
+]
+
+
+class WorkOrderForm(forms.ModelForm):
+    odometer_km = forms.IntegerField(
+        label="Χιλιόμετρα",
+        min_value=0,
+        error_messages={
+            "required": "Συμπλήρωσε τα χιλιόμετρα.",
+            "invalid": "Τα χιλιόμετρα πρέπει να είναι ακέραιος αριθμός.",
+            "min_value": "Τα χιλιόμετρα δεν μπορεί να είναι αρνητικά.",
+        },
+    )
+
+    odometer_reason = forms.ChoiceField(
+        label="Αιτιολογία χιλιομέτρων",
+        choices=ODOMETER_REASON_CHOICES,
+        required=False,
+    )
+
+    odometer_reason_other = forms.CharField(
+        label="Περιγραφή άλλης αιτιολογίας",
+        required=False,
+        max_length=250,
+    )
+
+    class Meta:
+        model = WorkOrders
+        fields = [
+            "vehicle",
+            "odometer_km",
+            "odometer_reason",
+            "odometer_reason_other",
+            "customer_complaint",
+            "diagnosis",
+        ]
+
+        labels = {
+            "vehicle": "Όχημα",
+            "odometer_km": "Χιλιόμετρα",
+            "customer_complaint": "Παράπονο πελάτη",
+            "diagnosis": "Διάγνωση",
+        }
+
+        widgets = {
+            "odometer_reason_other": forms.TextInput(
+                attrs={"placeholder": "Περιέγραψε την αιτιολογία"}
+            ),
+            "customer_complaint": forms.Textarea(attrs={"rows": 3}),
+            "diagnosis": forms.Textarea(attrs={"rows": 3}),
+        }
+
+    def clean_vehicle(self):
+        vehicle = self.cleaned_data.get("vehicle")
+
+        if vehicle is None:
+            raise forms.ValidationError("Επίλεξε όχημα.")
+
+        return vehicle
+
+    def clean_customer_complaint(self):
+        complaint = self.cleaned_data.get("customer_complaint")
+
+        if not complaint or not complaint.strip():
+            raise forms.ValidationError("Συμπλήρωσε το παράπονο του πελάτη.")
+
+        return complaint.strip()
+
+    def clean(self):
+        cleaned_data = super().clean()
+
+        vehicle = cleaned_data.get("vehicle")
+        odometer_km = cleaned_data.get("odometer_km")
+        odometer_reason = cleaned_data.get("odometer_reason")
+        other_reason = (cleaned_data.get("odometer_reason_other") or "").strip()
+
+        # Αν επιλέχθηκε «Άλλο», απαιτείται περιγραφή.
+        if odometer_reason == "OTHER":
+            if not other_reason:
+                self.add_error(
+                    "odometer_reason_other",
+                    "Περιέγραψε την αιτιολογία.",
+                )
+            else:
+                odometer_reason = f"Άλλο: {other_reason}"
+                cleaned_data["odometer_reason"] = odometer_reason
+
+        # Έλεγχος έναντι της προηγούμενης εντολής εργασίας του οχήματος.
+        if vehicle and odometer_km is not None:
+            previous_order = (
+                WorkOrders.objects
+                .filter(vehicle=vehicle)
+                .order_by("-entry_date", "-work_order_id")
+                .first()
+            )
+
+            if previous_order and odometer_km < previous_order.odometer_km:
+                if not (odometer_reason or "").strip():
+                    self.add_error(
+                        "odometer_reason",
+                        f"Τα χιλιόμετρα είναι λιγότερα από την προηγούμενη "
+                        f"ένδειξη ({previous_order.odometer_km}). "
+                        f"Επίλεξε αιτιολογία.",
+                    )
+
+        return cleaned_data
+
+class CustomerForm(forms.ModelForm):
+    tax_number = forms.CharField(
+        label="ΑΦΜ",
+        required=True,
+        max_length=9,
+        min_length=9,
+    )
+    email = forms.EmailField(
+        label="Email",
+        required=True,
+    )
+
+    class Meta:
+        model = Customers
+        fields = [
+            "full_name",
+            "tax_number",
+            "phone",
+            "email",
+            "address",
+        ]
+        labels = {
+            "full_name": "Ονοματεπώνυμο",
+            "phone": "Τηλέφωνο",
+            "address": "Διεύθυνση",
+        }
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].strip().lower()
+
+        if Customers.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError("υπάρχει ήδη πελάτης με αυτό το email.")
+
+        return email
+    def clean_tax_number(self):
+        tax_number = self.cleaned_data["tax_number"].strip()
+
+        if not tax_number.isdigit():
+            raise forms.ValidationError("Το ΑΦΜ πρέπει να περιέχει μόνο αριθμούς.")
+
+        if len(tax_number) != 9:
+            raise forms.ValidationError("Το ΑΦM πρέπει να αποτελείται από 9 ψηφία.")
+
+        if Customers.objects.filter(tax_number=tax_number).exists():
+            raise forms.ValidationError("Υπάρχει ήδη πελάτης με αυτόν τον ΑΦM.")
+
+        return tax_number
+    
+    def clean_phone(self):
+        phone = self.cleaned_data["phone"].strip()
+
+        digits = "".join(char for char in phone if char.isdigit())
+        if len(digits) < 10:
+            raise forms.ValidationError("Το κινητό πρέπει να έχει τουλάχιστον 10 ψηφία.")
+
+        return phone
+
+class VehicleForm(forms.ModelForm):
+    customer = forms.ModelChoiceField(
+        queryset=Customers.objects.all(),
+        label="Πελάτης",
+        empty_label="Επιλέξτε πελάτη",
+    )
+
+    fuel = forms.ChoiceField(
+    label="Καύσιμο",
+    choices=[
+        ("", "Επιλέξτε καύσιμο"),
+        ("PETROL", "Βενζίνη"),
+        ("DIESEL", "Πετρέλαιο (Diesel)"),
+        ("LPG", "Υγραέριο (LPG)"),
+        ("CNG", "Φυσικό αέριο (CNG)"),
+        ("HYBRID", "Υβριδικό"),
+        ("ELECTRIC", "Ηλεκτρικό"),
+        ("OTHER", "Άλλο"),
+    ],
+)
+
+    class Meta:
+        model = Vehicles
+        fields = [
+            "customer",
+            "registration_no",
+            "vin",
+            "make",
+            "model",
+            "first_registration_date",
+            "fuel",
+            "engine_cc",
+            "engine_number",
+        ]
+        labels = {
+            "customer": "Πελάτης",
+            "registration_no": "Αριθμός κυκλοφορίας",
+            "vin": "Αριθμός πλαισίου (VIN)",
+            "make": "Κατασκευαστής",
+            "model": "Μοντέλο",
+            "first_registration_date": "Ημερομηνία πρώτης κυκλοφορίας",
+            "fuel": "Καύσιμο",
+            "engine_cc": "Κυβισμός (κ.εκ.)",
+            "engine_number": "Αριθμός κινητήρα",
+        }
+
+    def clean_registration_no(self):
+        registration_no = self.cleaned_data["registration_no"].strip().upper()
+
+        query = Vehicles.objects.filter(registration_no__iexact=registration_no)
+        if self.instance.pk:
+            query = query.exclude(pk=self.instance.pk)
+
+        if query.exists():
+            raise forms.ValidationError(
+                "Αυτός ο αριθμός κυκλοφορίας έχει ήδη καταχωριστεί."
+            )
+
+        return registration_no
+
+    def clean_vin(self):
+        vin = self.cleaned_data["vin"].strip().upper()
+
+        if len(vin) != 17:
+            raise forms.ValidationError(
+                "Το VIN πρέπει να αποτελείται από 17 χαρακτήρες."
+            )
+
+        query = Vehicles.objects.filter(vin__iexact=vin)
+        if self.instance.pk:
+            query = query.exclude(pk=self.instance.pk)
+
+        if query.exists():
+            raise forms.ValidationError(
+                "Αυτός ο αριθμός πλαισίου έχει ήδη καταχωριστεί."
+            )
+
+        return vin
+
+    def clean_first_registration_date(self):
+        registration_date = self.cleaned_data["first_registration_date"]
+
+        if registration_date and registration_date > timezone.localdate():
+            raise forms.ValidationError(
+                "Η ημερομηνία πρώτης κυκλοφορίας δεν μπορεί να είναι μελλοντική."
+            )
+
+        return registration_date
+
+    def clean_engine_cc(self):
+        engine_cc = self.cleaned_data["engine_cc"]
+
+        if engine_cc is not None and engine_cc < 0:
+            raise forms.ValidationError("Ο κυβισμός δεν μπορεί να είναι αρνητικός.")
+
+        return engine_cc
+
+class WorkOrderDiagnosisForm(forms.ModelForm):
+    class Meta:
+        model = WorkOrders
+        fields = ["diagnosis"]
+        labels = {
+            "diagnosis": "Διάγνωση μηχανικού",
+        }
+        widgets = {
+            "diagnosis": forms.Textarea(attrs={"rows": 4}),
+        }
+
+class WorkOrderTaskForm(forms.ModelForm):
+    class Meta:
+        model = WorkOrderTasks
+        fields = ["task_description"]
+        labels = {
+            "task_description": "Περιγραφή εργασίας",
+        }
+        widgets = {
+            "task_description": forms.Textarea(attrs={"rows": 3}),
+        }
+
+    def clean_task_description(self):
+        description = self.cleaned_data.get("task_description", "").strip()
+
+        if not description:
+            raise forms.ValidationError("Συμπλήρωσε την περιγραφή της εργασίας.")
+
+        return description
+
+class WorkOrderPartForm(forms.ModelForm):
+    part = forms.ModelChoiceField(
+        queryset=Parts.objects.filter(is_active=True).order_by("description"),
+        label="Ανταλλακτικό",
+        empty_label="Επίλεξε ανταλλακτικό",
+    )
+
+    quantity = forms.DecimalField(
+        label="Ποσότητα",
+        min_value=1,
+        max_digits=10,
+        decimal_places=2,
+    )
+
+    class Meta:
+        model = WorkOrderParts
+        fields = ["part", "quantity", "work_order_task"]
+        labels = {
+            "work_order_task": "Εργασία (προαιρετικά)",
+        }
+
+    def __init__(self, *args, work_order=None, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        self.work_order = work_order
+        self.fields["work_order_task"].required = False
+        self.fields["work_order_task"].empty_label = "Επίλεξε εργασία"
+
+        if work_order is not None:
+            self.fields["work_order_task"].queryset = (
+                WorkOrderTasks.objects.filter(work_order=work_order)
+            )
+        else:
+            self.fields["work_order_task"].queryset = WorkOrderTasks.objects.none()
+    def clean(self):
+        cleaned_data = super().clean()
+        work_order_task = cleaned_data.get("work_order_task")
+        part = cleaned_data.get("part")
+
+        if work_order_task and self.work_order:
+            if work_order_task.work_order_id != self.work_order.work_order_id:
+                self.add_error(
+                    "work_order_task",
+                    "Η εργασία δεν ανήκει στο συγκεκριμένο δελτίο.",
+                )
+
+        if part and not part.is_active:
+            self.add_error(
+                "part",
+                "Το συγκεκριμένο ανταλλακτικό δεν είναι ενεργό.",
+            )
+
+        return cleaned_data
