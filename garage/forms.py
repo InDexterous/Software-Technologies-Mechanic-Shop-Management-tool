@@ -2,6 +2,19 @@ from django import forms
 from .models import (WorkOrders,Customers,Vehicles,WorkOrderTasks,Parts,WorkOrderParts,)
 from django.utils import timezone
 
+ODOMETER_REASON_CHOICES = [
+    ("", "— Επίλεξε αιτιολογία —"),
+    ("Λανθασμένη προηγούμενη καταχώριση", "Λανθασμένη προηγούμενη καταχώριση"),
+    (
+        "Αντικατάσταση ή επισκευή πίνακα οργάνων",
+        "Αντικατάσταση ή επισκευή πίνακα οργάνων",
+    ),
+    ("Αλλαγή ή επισκευή κοντέρ", "Αλλαγή ή επισκευή κοντέρ"),
+    ("Αλλαγή μονάδας μέτρησης", "Αλλαγή μονάδας μέτρησης"),
+    ("OTHER", "Άλλο"),
+]
+
+
 class WorkOrderForm(forms.ModelForm):
     odometer_km = forms.IntegerField(
         label="Χιλιόμετρα",
@@ -13,12 +26,25 @@ class WorkOrderForm(forms.ModelForm):
         },
     )
 
+    odometer_reason = forms.ChoiceField(
+        label="Αιτιολογία χιλιομέτρων",
+        choices=ODOMETER_REASON_CHOICES,
+        required=False,
+    )
+
+    odometer_reason_other = forms.CharField(
+        label="Περιγραφή άλλης αιτιολογίας",
+        required=False,
+        max_length=250,
+    )
+
     class Meta:
         model = WorkOrders
         fields = [
             "vehicle",
             "odometer_km",
             "odometer_reason",
+            "odometer_reason_other",
             "customer_complaint",
             "diagnosis",
         ]
@@ -26,14 +52,13 @@ class WorkOrderForm(forms.ModelForm):
         labels = {
             "vehicle": "Όχημα",
             "odometer_km": "Χιλιόμετρα",
-            "odometer_reason": "Αιτία καταγραφής χιλιομέτρων",
             "customer_complaint": "Παράπονο πελάτη",
             "diagnosis": "Διάγνωση",
         }
 
         widgets = {
-            "odometer_reason": forms.TextInput(
-                attrs={"placeholder": "Αιτία καταγραφής χιλιομέτρων, αν χρειάζεται"}
+            "odometer_reason_other": forms.TextInput(
+                attrs={"placeholder": "Περιέγραψε την αιτιολογία"}
             ),
             "customer_complaint": forms.Textarea(attrs={"rows": 3}),
             "diagnosis": forms.Textarea(attrs={"rows": 3}),
@@ -41,15 +66,58 @@ class WorkOrderForm(forms.ModelForm):
 
     def clean_vehicle(self):
         vehicle = self.cleaned_data.get("vehicle")
+
         if vehicle is None:
             raise forms.ValidationError("Επίλεξε όχημα.")
+
         return vehicle
 
     def clean_customer_complaint(self):
         complaint = self.cleaned_data.get("customer_complaint")
+
         if not complaint or not complaint.strip():
             raise forms.ValidationError("Συμπλήρωσε το παράπονο του πελάτη.")
+
         return complaint.strip()
+
+    def clean(self):
+        cleaned_data = super().clean()
+
+        vehicle = cleaned_data.get("vehicle")
+        odometer_km = cleaned_data.get("odometer_km")
+        odometer_reason = cleaned_data.get("odometer_reason")
+        other_reason = (cleaned_data.get("odometer_reason_other") or "").strip()
+
+        # Αν επιλέχθηκε «Άλλο», απαιτείται περιγραφή.
+        if odometer_reason == "OTHER":
+            if not other_reason:
+                self.add_error(
+                    "odometer_reason_other",
+                    "Περιέγραψε την αιτιολογία.",
+                )
+            else:
+                odometer_reason = f"Άλλο: {other_reason}"
+                cleaned_data["odometer_reason"] = odometer_reason
+
+        # Έλεγχος έναντι της προηγούμενης εντολής εργασίας του οχήματος.
+        if vehicle and odometer_km is not None:
+            previous_order = (
+                WorkOrders.objects
+                .filter(vehicle=vehicle)
+                .order_by("-entry_date", "-work_order_id")
+                .first()
+            )
+
+            if previous_order and odometer_km < previous_order.odometer_km:
+                if not (odometer_reason or "").strip():
+                    self.add_error(
+                        "odometer_reason",
+                        f"Τα χιλιόμετρα είναι λιγότερα από την προηγούμενη "
+                        f"ένδειξη ({previous_order.odometer_km}). "
+                        f"Επίλεξε αιτιολογία.",
+                    )
+
+        return cleaned_data
 
 class CustomerForm(forms.ModelForm):
     tax_number = forms.CharField(
@@ -244,7 +312,7 @@ class WorkOrderPartForm(forms.ModelForm):
 
     quantity = forms.DecimalField(
         label="Ποσότητα",
-        min_value=0.01,
+        min_value=1,
         max_digits=10,
         decimal_places=2,
     )
@@ -259,7 +327,9 @@ class WorkOrderPartForm(forms.ModelForm):
     def __init__(self, *args, work_order=None, **kwargs):
         super().__init__(*args, **kwargs)
 
+        self.work_order = work_order
         self.fields["work_order_task"].required = False
+        self.fields["work_order_task"].empty_label = "Επίλεξε εργασία"
 
         if work_order is not None:
             self.fields["work_order_task"].queryset = (
@@ -267,3 +337,22 @@ class WorkOrderPartForm(forms.ModelForm):
             )
         else:
             self.fields["work_order_task"].queryset = WorkOrderTasks.objects.none()
+    def clean(self):
+        cleaned_data = super().clean()
+        work_order_task = cleaned_data.get("work_order_task")
+        part = cleaned_data.get("part")
+
+        if work_order_task and self.work_order:
+            if work_order_task.work_order_id != self.work_order.work_order_id:
+                self.add_error(
+                    "work_order_task",
+                    "Η εργασία δεν ανήκει στο συγκεκριμένο δελτίο.",
+                )
+
+        if part and not part.is_active:
+            self.add_error(
+                "part",
+                "Το συγκεκριμένο ανταλλακτικό δεν είναι ενεργό.",
+            )
+
+        return cleaned_data
