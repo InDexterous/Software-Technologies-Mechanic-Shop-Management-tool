@@ -92,7 +92,7 @@ class AppUsers(AbstractBaseUser):
         db_table = 'app_users'
 
     def __str__(self):
-        return self.username
+        return self.full_name
 
     def get_full_name(self):
         return self.full_name

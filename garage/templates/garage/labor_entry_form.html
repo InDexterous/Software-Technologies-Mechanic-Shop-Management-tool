@@ -1,0 +1,176 @@
+
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Καταχώριση Εργατικών</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 30px;
+            background-color: #f5f5f5;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 8px;
+        }
+
+        h2, h3 {
+            color: #333;
+        }
+
+        form {
+            margin-bottom: 25px;
+        }
+
+        form p {
+            margin-bottom: 15px;
+        }
+
+        input, select, textarea {
+            padding: 8px;
+            width: 100%;
+            max-width: 400px;
+            box-sizing: border-box;
+        }
+
+        button {
+            padding: 10px 18px;
+            background-color: #1976d2;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #125ca1;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+
+        th {
+            background-color: #eeeeee;
+        }
+
+        .empty {
+            text-align: center;
+            color: #777;
+        }
+
+        .errors {
+            color: red;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h2>Καταχώριση Εργατικών</h2>
+
+    <p>
+        <strong>Εντολή Εργασίας:</strong>
+        {{ work_order.work_order_id }}
+    </p>
+
+    <hr>
+
+    <h3>Νέα Καταχώριση</h3>
+
+    <form method="POST">
+        {% csrf_token %}
+
+        {% if form.errors %}
+            <div class="errors">
+                {{ form.errors }}
+            </div>
+        {% endif %}
+
+        {{ form.as_p }}
+
+        <button type="submit">Αποθήκευση</button>
+    </form>
+
+    <hr>
+
+    <h3>Καταχωρισμένα Εργατικά</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Μηχανικός</th>
+                <th>Εργασία</th>
+                <th>Περιγραφή</th>
+                <th>Ώρες</th>
+                <th>Ωριαία Χρέωση</th>
+                <th>Κόστος</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for entry in labor_entries %}
+                <tr>
+                    <td>
+                        {{ entry.mechanic.full_name|default:"-" }}
+                    </td>
+
+                    <td>
+                        {{ entry.work_order_task|default:"-" }}
+                    </td>
+
+                    <td>
+                        {{ entry.description }}
+                    </td>
+
+                    <td>
+                        {{ entry.hours }}
+                    </td>
+
+                    <td>
+                        {{ entry.hourly_rate|default:"-" }} €
+                    </td>
+
+                    <td>
+                        {% if entry.hourly_rate != None %}
+                            {{ entry.hours|floatformat:2 }}
+                            ×
+                            {{ entry.hourly_rate }}
+                            €
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+                </tr>
+
+            {% empty %}
+                <tr>
+                    <td colspan="6" class="empty">
+                        Δεν υπάρχουν καταχωρισμένα εργατικά.
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+</div>
+
+</body>
+</html>

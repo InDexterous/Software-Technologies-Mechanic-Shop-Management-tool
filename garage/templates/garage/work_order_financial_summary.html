@@ -1,0 +1,89 @@
+
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <title>Οικονομική Σύνοψη Εργασίας</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 40px;
+            background: #f5f5f5;
+        }
+
+        .container {
+            max-width: 850px;
+            margin: auto;
+            padding: 25px;
+            background: white;
+            border-radius: 8px;
+        }
+
+        h1, h2 {
+            color: #333;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            padding: 12px;
+            border-bottom: 1px solid #ddd;
+            text-align: left;
+        }
+
+        .total {
+            font-weight: bold;
+            font-size: 18px;
+        }
+
+        .amount {
+            text-align: right;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Οικονομική Σύνοψη Εργασίας</h1>
+
+    <h2>Εργασία #{{ work_order.work_order_id }}</h2>
+
+    <table>
+        <tr>
+            <th>Περιγραφή</th>
+            <th class="amount">Ποσό</th>
+        </tr>
+
+        <tr>
+            <td>Εργατικά</td>
+            <td class="amount">{{ labor_total|floatformat:2 }} €</td>
+        </tr>
+
+        <tr>
+            <td>Ανταλλακτικά</td>
+            <td class="amount">{{ parts_total|floatformat:2 }} €</td>
+        </tr>
+
+        <tr class="total">
+            <td>Καθαρή αξία</td>
+            <td class="amount">{{ subtotal|floatformat:2 }} €</td>
+        </tr>
+
+        <tr>
+            <td>ΦΠΑ ({{ vat_rate|floatformat:2|default:"0" }} × 100%)</td>
+            <td class="amount">{{ vat_amount|floatformat:2 }} €</td>
+        </tr>
+
+        <tr class="total">
+            <td>Συνολικό ποσό</td>
+            <td class="amount">{{ grand_total|floatformat:2 }} €</td>
+        </tr>
+    </table>
+</div>
+
+</body>
+</html>

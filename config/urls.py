@@ -1,6 +1,7 @@
 from garage.views import (add_work_order_task, create_customer,create_vehicle,create_work_order,edit_work_order_diagnosis,work_order_list,add_work_order_part)
 from django.contrib import admin
 from django.urls import path
+from garage import views
 
 
 urlpatterns = [
@@ -12,4 +13,10 @@ urlpatterns = [
     path("work-orders/", work_order_list, name="work_order_list"),
     path("work-orders/<int:work_order_id>/tasks/new/",add_work_order_task,name="add_work_order_task",),
     path("work-orders/<int:work_order_id>/parts/new/",add_work_order_part,name="add_work_order_part",),
+    path("mechanics/create/",views.create_mechanic,name="create_mechanic"),
+    path('work-orders/<int:work_order_id>/labor/',views.add_labor_entry,name='add_labor_entry'),
+    path("work-orders/<int:work_order_id>/financial/",views.work_order_financial_summary,name="work_order_financial_summary"),
+    
+    
+
 ]

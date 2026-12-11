@@ -2,6 +2,7 @@ from django import forms
 from .models import (WorkOrders,Customers,Vehicles,WorkOrderTasks,Parts,WorkOrderParts,AppUsers)
 from django.utils import timezone
 
+
 ODOMETER_REASON_CHOICES = [
     ("", "— Επίλεξε αιτιολογία —"),
     ("Λανθασμένη προηγούμενη καταχώριση", "Λανθασμένη προηγούμενη καταχώριση"),
@@ -14,6 +15,35 @@ ODOMETER_REASON_CHOICES = [
     ("OTHER", "Άλλο"),
 ]
 
+class MechanicForm(forms.ModelForm):
+    password = forms.CharField(
+        label="Κωδικός",
+        widget=forms.PasswordInput
+    )
+
+    class Meta:
+        model = AppUsers
+        fields = ["username", "full_name", "email", "password"]
+        labels = {
+            "username": "Όνομα χρήστη",
+            "full_name": "Ονοματεπώνυμο",
+            "email": "Email",
+        }
+
+    def save(self, commit=True):
+        mechanic = super().save(commit=False)
+        mechanic.role = "MECHANIC"
+        mechanic.is_active = True
+        mechanic.set_password(self.cleaned_data["password"])
+
+        if commit:
+            from django.utils import timezone
+            now = timezone.now()
+            mechanic.created_at = now
+            mechanic.updated_at = now
+            mechanic.save()
+
+        return mechanic
 
 class WorkOrderForm(forms.ModelForm):
     odometer_km = forms.IntegerField(
@@ -371,3 +401,54 @@ class WorkOrderPartForm(forms.ModelForm):
             )
 
         return cleaned_data
+
+from django import forms
+from .models import LaborEntries, AppUsers, WorkOrderTasks
+
+
+class LaborEntryForm(forms.ModelForm):
+
+    class Meta:
+        model = LaborEntries
+        fields = [
+            'work_order_task',
+            'mechanic',
+            'description',
+            'hours',
+            'hourly_rate',
+        ]
+
+        labels = {
+            'work_order_task': 'Τύπος Εργασίας',
+            'mechanic': 'Μηχανικός',
+            'description': 'Περιγραφή εργασίας',
+            'hours': 'Ώρες απασχόλησης',
+            'hourly_rate': 'Ωριαία χρέωση (€)',
+        }
+
+        widgets = {
+            'description': forms.Textarea(attrs={'rows': 3}),
+            'hours': forms.NumberInput(attrs={'step': 'any', 'min': '0.01'}),
+            'hourly_rate': forms.NumberInput(attrs={'step': '0.01', 'min': '0'}),
+        }
+
+    def __init__(self, *args, work_order=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['hourly_rate'].required = True
+        self.fields['hours'].required = True
+        self.fields['mechanic'].required = True
+        self.fields['description'].required = True
+        self.fields['mechanic'].queryset = AppUsers.objects.filter(
+            role='MECHANIC',
+            is_active=True
+        )
+
+        if work_order:
+            self.fields['work_order_task'].queryset = WorkOrderTasks.objects.filter(
+                work_order=work_order
+            )
+
+        self.fields['hours'].widget.attrs.update({
+            'step': 'any',
+            'min': '0.01'
+        })

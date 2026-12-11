@@ -1,8 +1,112 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
+from decimal import Decimal
+from .models import WorkOrders, WorkOrderTasks,Parts, WorkOrderParts,LaborEntries
+from .forms import (WorkOrderForm,CustomerForm,VehicleForm,WorkOrderTaskForm,WorkOrderDiagnosisForm,WorkOrderPartForm,LaborEntryForm,MechanicForm)
 
-from .models import WorkOrders, WorkOrderTasks,Parts, WorkOrderParts
-from .forms import (WorkOrderForm,CustomerForm,VehicleForm,WorkOrderTaskForm,WorkOrderDiagnosisForm,WorkOrderPartForm)
+def work_order_financial_summary(request, work_order_id):
+    work_order = get_object_or_404(
+        WorkOrders,
+        work_order_id=work_order_id
+    )
+
+    labor_entries = LaborEntries.objects.filter(
+        work_order=work_order
+    )
+
+    parts = WorkOrderParts.objects.filter(
+        work_order=work_order
+    )
+
+    labor_total = sum(
+        (entry.hours * entry.hourly_rate
+         for entry in labor_entries),
+        Decimal('0.00')
+    )
+
+    parts_total = sum(
+        (part.quantity * part.unit_price_snapshot
+         for part in parts),
+        Decimal('0.00')
+    )
+
+    subtotal = labor_total + parts_total
+
+    vat_rate = work_order.vat_rate_snapshot or Decimal('0.0000')
+    vat_amount = subtotal * vat_rate
+
+    grand_total = subtotal + vat_amount
+
+    return render(
+        request,
+        'garage/work_order_financial_summary.html',
+        {
+            'work_order': work_order,
+            'labor_total': labor_total,
+            'parts_total': parts_total,
+            'subtotal': subtotal,
+            'vat_rate': vat_rate,
+            'vat_amount': vat_amount,
+            'grand_total': grand_total,
+        }
+    )
+
+def create_mechanic(request):
+    if request.method == "POST":
+        form = MechanicForm(request.POST)
+
+        if form.is_valid():
+            form.save()
+            return redirect("create_mechanic")
+    else:
+        form = MechanicForm()
+
+    return render(
+        request,
+        "garage/mechanic_form.html",
+        {"form": form}
+    )
+
+
+def add_labor_entry(request, work_order_id):
+    work_order = get_object_or_404(
+        WorkOrders,
+        work_order_id=work_order_id
+    )
+
+    if request.method == 'POST':
+        form = LaborEntryForm(
+            request.POST,
+            work_order=work_order
+        )
+
+        if form.is_valid():
+            labor_entry = form.save(commit=False)
+            labor_entry.work_order = work_order
+            labor_entry.created_at = timezone.now()
+            labor_entry.save()
+
+            return redirect(
+                'add_labor_entry',
+                work_order_id=work_order_id
+            )
+    else:
+        form = LaborEntryForm(work_order=work_order)
+
+    labor_entries = LaborEntries.objects.filter(
+        work_order=work_order
+    ).select_related('mechanic', 'work_order_task')
+
+    return render(
+        request,
+        'garage/labor_entry_form.html',
+        {
+            'form': form,
+            'work_order': work_order,
+            'labor_entries': labor_entries,
+        }
+    )
+
 
 def add_work_order_task(request, work_order_id):
     work_order = get_object_or_404(

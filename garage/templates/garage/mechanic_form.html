@@ -1,0 +1,21 @@
+
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <title>Προσθήκη Μηχανικού</title>
+</head>
+<body>
+
+    <h2>Προσθήκη Μηχανικού</h2>
+
+    <form method="POST">
+        {% csrf_token %}
+
+        {{ form.as_p }}
+
+        <button type="submit">Αποθήκευση Μηχανικού</button>
+    </form>
+
+</body>
+</html>
