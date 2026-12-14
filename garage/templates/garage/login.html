@@ -1,0 +1,43 @@
+
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <title>Σύνδεση χρήστη</title>
+</head>
+<body>
+    <h1>Σύνδεση στο σύστημα συνεργείου</h1>
+
+    {% if messages %}
+        {% for message in messages %}
+            <p>{{ message }}</p>
+        {% endfor %}
+    {% endif %}
+
+    <form method="post">
+        {% csrf_token %}
+
+        <div>
+            <label for="username">Όνομα χρήστη:</label>
+            <input
+                type="text"
+                id="username"
+                name="username"
+                required
+            >
+        </div>
+
+        <div>
+            <label for="password">Κωδικός:</label>
+            <input
+                type="password"
+                id="password"
+                name="password"
+                required
+            >
+        </div>
+
+        <button type="submit">Σύνδεση</button>
+    </form>
+</body>
+</html>

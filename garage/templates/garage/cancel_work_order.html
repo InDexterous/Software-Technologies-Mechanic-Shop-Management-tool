@@ -1,0 +1,31 @@
+
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <title>Ακύρωση δελτίου εργασίας</title>
+</head>
+<body>
+
+    <h1>Ακύρωση δελτίου εργασίας #{{ work_order.work_order_id }}</h1>
+
+    <p>
+        Είσαι σίγουρος ότι θέλεις να ακυρώσεις αυτό το δελτίο;
+    </p>
+
+    <form method="post">
+        {% csrf_token %}
+
+        {{ form.as_p }}
+
+        <button type="submit">Επιβεβαίωση ακύρωσης</button>
+    </form>
+
+    <p>
+        <a href="{% url 'work_order_list' %}">
+            Επιστροφή στα δελτία
+        </a>
+    </p>
+
+</body>
+</html>

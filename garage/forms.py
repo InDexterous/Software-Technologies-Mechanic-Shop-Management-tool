@@ -504,3 +504,36 @@ class WorkOrderCompletionForm(forms.ModelForm):
             )
 
         return number
+
+
+
+class WorkOrderCancellationForm(forms.ModelForm):
+
+    cancellation_reason = forms.CharField(
+        label="Αιτιολογία ακύρωσης",
+        required=True,
+        max_length=250,
+        widget=forms.Textarea(attrs={
+            "rows": 4,
+            "placeholder": "Γράψε τον λόγο ακύρωσης του δελτίου..."
+        }),
+    )
+
+    class Meta:
+        model = WorkOrders
+        fields = ["cancellation_reason"]
+
+    def clean_cancellation_reason(self):
+        reason = self.cleaned_data["cancellation_reason"].strip()
+
+        if not reason:
+            raise forms.ValidationError(
+                "Η αιτιολογία ακύρωσης είναι υποχρεωτική."
+            )
+
+        if len(reason) < 5:
+            raise forms.ValidationError(
+                "Η αιτιολογία πρέπει να έχει τουλάχιστον 5 χαρακτήρες."
+            )
+
+        return reason

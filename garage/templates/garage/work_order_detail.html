@@ -1,4 +1,3 @@
-
 <h1>Δελτίο εργασίας #{{ work_order.work_order_id }}</h1>
 
 <h2>Στοιχεία δελτίου</h2>
@@ -20,42 +19,45 @@
 
 <h2>Εργασίες</h2>
 <ul>
-{% for task in tasks %}
-    <li>
-        {{ task.task_description }}
-        — {{ task.get_status_display|default:task.status }}
-        — Τεχνικός: {{ task.mechanic|default:"—" }}
-    </li>
-{% empty %}
-    <li>Δεν υπάρχουν εργασίες.</li>
-{% endfor %}
+    {% for task in tasks %}
+        <li>
+            {{ task.task_description }}
+            — {{ task.get_status_display|default:task.status }}
+        </li>
+    {% empty %}
+        <li>Δεν υπάρχουν εργασίες.</li>
+    {% endfor %}
 </ul>
+
+{% if not is_mechanic %}
 
 <h2>Ανταλλακτικά</h2>
 <ul>
-{% for item in parts %}
-    <li>
-        {{ item.part.description }}
-        — Ποσότητα: {{ item.quantity }}
-        — Τιμή: {{ item.unit_price_snapshot }} €
-    </li>
-{% empty %}
-    <li>Δεν υπάρχουν ανταλλακτικά.</li>
-{% endfor %}
+    {% for item in parts %}
+        <li>
+            {{ item.part.description }}
+            — Ποσότητα: {{ item.quantity }}
+            — Τιμή: {{ item.unit_price_snapshot }} €
+        </li>
+    {% empty %}
+        <li>Δεν υπάρχουν ανταλλακτικά.</li>
+    {% endfor %}
 </ul>
 
 <h2>Εργατοώρες</h2>
 <ul>
-{% for entry in labor_entries %}
-    <li>
-        {{ entry.description }}
-        — {{ entry.hours }} ώρες
-        — Μηχανικός: {{ entry.mechanic|default:"—" }}
-    </li>
-{% empty %}
-    <li>Δεν υπάρχουν καταχωρισμένες εργατοώρες.</li>
-{% endfor %}
+    {% for entry in labor_entries %}
+        <li>
+            {{ entry.description }}
+            — {{ entry.hours }} ώρες
+            — Μηχανικός: {{ entry.mechanic|default:"—" }}
+        </li>
+    {% empty %}
+        <li>Δεν υπάρχουν καταχωρισμένες εργατοώρες.</li>
+    {% endfor %}
 </ul>
+
+{% endif %}
 
 <p>
     <a href="{% url 'work_order_list' %}">Επιστροφή στα δελτία</a>

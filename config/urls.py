@@ -19,6 +19,8 @@ urlpatterns = [
     path("work-orders/<int:work_order_id>/complete/",views.complete_work_order,name="complete_work_order"),
     path("work-orders/<int:work_order_id>/cancel/",views.cancel_work_order,name="cancel_work_order"),
     path("work-orders/<int:work_order_id>/",views.view_work_order,name="view_work_order"),
+    path("login/", views.user_login, name="user_login"),
+    path("logout/", views.user_logout, name="user_logout"),
     
 
 ]

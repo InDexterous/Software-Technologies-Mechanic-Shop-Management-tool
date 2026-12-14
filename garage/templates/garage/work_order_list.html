@@ -61,6 +61,20 @@
                 Ημερομηνία εξόδου:
                 {{ order.exit_date|date:"d/m/Y H:i" }}
             {% endif %}
+
+            {% if order.status == "CANCELLED" %}
+                <br>
+                <strong>Αιτιολογία ακύρωσης:</strong>
+                {{ order.cancellation_reason|default:"Δεν καταχωρίστηκε αιτιολογία." }}
+
+                <br>
+                <strong>Ακυρώθηκε από:</strong>
+                {% if order.cancelled_by %}
+                    {{ order.cancelled_by.full_name }}
+                {% else %}
+                    Άγνωστος χρήστης
+                {% endif %}
+            {% endif %}
         </li>
     {% empty %}
         <li>Δεν υπάρχουν δελτία εργασίας.</li>

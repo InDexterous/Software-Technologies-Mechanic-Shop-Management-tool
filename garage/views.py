@@ -1,13 +1,23 @@
-from django.shortcuts import render, redirect, get_object_or_404
+from django.shortcuts import render, redirect, get_object_or_404, render, redirect
 from django.utils import timezone
+from django.http import HttpResponseForbidden
+from django.contrib.auth import authenticate, login, logout
+from django.contrib import messages
 from decimal import Decimal
-from .models import WorkOrders, WorkOrderTasks,Parts, WorkOrderParts,LaborEntries
+from .models import (WorkOrders, WorkOrderTasks,Parts, WorkOrderParts,LaborEntries)
 from .forms import (WorkOrderForm,CustomerForm,VehicleForm,WorkOrderTaskForm,WorkOrderDiagnosisForm,
-                    WorkOrderPartForm,LaborEntryForm,MechanicForm,WorkOrderCompletionForm,)
+WorkOrderPartForm,LaborEntryForm,MechanicForm,WorkOrderCompletionForm,WorkOrderCancellationForm)
 
 
 
 def work_order_financial_summary(request, work_order_id):
+    if (
+        not request.user.is_authenticated
+        or request.user.role not in ["OWNER", "RECEPTIONIST"]
+    ):
+        return HttpResponseForbidden(
+            "Δεν έχεις δικαίωμα πρόσβασης στην οικονομική σύνοψη."
+        )
     work_order = get_object_or_404(
         WorkOrders,
         work_order_id=work_order_id
@@ -93,6 +103,11 @@ def work_order_financial_summary(request, work_order_id):
 
 
 def create_mechanic(request):
+    if not request.user.is_authenticated or request.user.role != "OWNER":
+        return HttpResponseForbidden(
+            "Δεν έχεις δικαίωμα δημιουργίας μηχανικών."
+        )
+
     if request.method == "POST":
         form = MechanicForm(request.POST)
 
@@ -111,19 +126,34 @@ def create_mechanic(request):
 
 
 def add_labor_entry(request, work_order_id):
+    if not request.user.is_authenticated:
+        return redirect("user_login")
+
+    if request.user.role not in ["OWNER", "RECEPTIONIST", "MECHANIC"]:
+        return HttpResponseForbidden(
+            "Δεν έχεις δικαίωμα καταχώρισης εργατοωρών."
+        )
+
     work_order = get_object_or_404(
         WorkOrders,
         work_order_id=work_order_id
     )
 
-    # Δεν επιτρέπεται προσθήκη εργατοωρών σε ολοκληρωμένα δελτία
     if work_order.status != "PENDING":
-        return redirect(
-            "work_order_financial_summary",
-            work_order_id=work_order_id
-        )
+        return redirect("work_order_list")
 
-    if request.method == 'POST':
+    if request.user.role == "MECHANIC":
+        has_assignment = WorkOrderTasks.objects.filter(
+            work_order=work_order,
+            mechanic=request.user
+        ).exists()
+
+        if not has_assignment:
+            return HttpResponseForbidden(
+                "Δεν έχεις δικαίωμα καταχώρισης σε αυτό το δελτίο."
+            )
+
+    if request.method == "POST":
         form = LaborEntryForm(
             request.POST,
             work_order=work_order
@@ -133,10 +163,14 @@ def add_labor_entry(request, work_order_id):
             labor_entry = form.save(commit=False)
             labor_entry.work_order = work_order
             labor_entry.created_at = timezone.now()
+
+            if request.user.role == "MECHANIC":
+                labor_entry.mechanic = request.user
+
             labor_entry.save()
 
             return redirect(
-                'add_labor_entry',
+                "add_labor_entry",
                 work_order_id=work_order_id
             )
     else:
@@ -145,34 +179,44 @@ def add_labor_entry(request, work_order_id):
     labor_entries = LaborEntries.objects.filter(
         work_order=work_order
     ).select_related(
-        'mechanic',
-        'work_order_task'
+        "mechanic",
+        "work_order_task"
     )
+
+    if request.user.role == "MECHANIC":
+        labor_entries = labor_entries.filter(
+            mechanic=request.user
+        )
 
     return render(
         request,
-        'garage/labor_entry_form.html',
+        "garage/labor_entry_form.html",
         {
-            'form': form,
-            'work_order': work_order,
-            'labor_entries': labor_entries,
+            "form": form,
+            "work_order": work_order,
+            "labor_entries": labor_entries,
+            "is_mechanic": request.user.role == "MECHANIC",
         }
     )
 
-
-
-
 def add_work_order_task(request, work_order_id):
+    if (
+        not request.user.is_authenticated
+        or request.user.role not in ["OWNER", "RECEPTIONIST"]
+    ):
+        return HttpResponseForbidden(
+            "Δεν έχεις δικαίωμα προσθήκης εργασιών."
+        )
+
     work_order = get_object_or_404(
         WorkOrders,
-        work_order_id=work_order_id,
+        work_order_id=work_order_id
     )
 
-    # Δεν επιτρέπεται προσθήκη εργασιών σε ολοκληρωμένα δελτία
     if work_order.status != "PENDING":
         return redirect(
             "edit_work_order_diagnosis",
-            work_order_id=work_order_id,
+            work_order_id=work_order_id
         )
 
     if request.method == "POST":
@@ -188,7 +232,7 @@ def add_work_order_task(request, work_order_id):
 
             return redirect(
                 "add_work_order_task",
-                work_order_id=work_order_id,
+                work_order_id=work_order_id
             )
     else:
         form = WorkOrderTaskForm()
@@ -204,11 +248,18 @@ def add_work_order_task(request, work_order_id):
             "form": form,
             "work_order": work_order,
             "tasks": tasks,
-        },
+        }
     )
 
-
 def create_customer(request):
+    if (
+        not request.user.is_authenticated
+        or request.user.role not in ["OWNER", "RECEPTIONIST"]
+    ):
+        return HttpResponseForbidden(
+            "Δεν έχεις δικαίωμα δημιουργίας πελατών."
+        )
+
     if request.method == "POST":
         form = CustomerForm(request.POST)
 
@@ -226,6 +277,14 @@ def create_customer(request):
 
 
 def create_vehicle(request):
+    if (
+        not request.user.is_authenticated
+        or request.user.role not in ["OWNER", "RECEPTIONIST"]
+    ):
+        return HttpResponseForbidden(
+            "Δεν έχεις δικαίωμα δημιουργίας οχημάτων."
+        )
+
     if request.method == "POST":
         form = VehicleForm(request.POST)
 
@@ -243,6 +302,14 @@ def create_vehicle(request):
 
 
 def create_work_order(request):
+    if (
+        not request.user.is_authenticated
+        or request.user.role not in ["OWNER", "RECEPTIONIST"]
+    ):
+        return HttpResponseForbidden(
+            "Δεν έχεις δικαίωμα δημιουργίας δελτίων εργασίας."
+        )
+
     if request.method == "POST":
         form = WorkOrderForm(request.POST)
 
@@ -253,6 +320,7 @@ def create_work_order(request):
             work_order.entry_date = now
             work_order.created_at = now
             work_order.updated_at = now
+            work_order.opened_by = request.user
             work_order.save()
             return redirect("create_work_order")
     else:
@@ -262,6 +330,9 @@ def create_work_order(request):
 
 
 def edit_work_order_diagnosis(request, work_order_id):
+    if not request.user.is_authenticated:
+        return redirect("user_login")
+
     work_order = get_object_or_404(
         WorkOrders,
         work_order_id=work_order_id,
@@ -308,7 +379,30 @@ def edit_work_order_diagnosis(request, work_order_id):
 
 
 def work_order_list(request):
-    work_orders = WorkOrders.objects.select_related("vehicle").order_by("-work_order_id")
+    if not request.user.is_authenticated:
+        return redirect("user_login")
+
+    if request.user.role == "MECHANIC":
+        assigned_work_order_ids = WorkOrderTasks.objects.filter(
+            mechanic=request.user
+        ).values_list(
+            "work_order_id",
+            flat=True
+        ).distinct()
+
+        work_orders = WorkOrders.objects.filter(
+            work_order_id__in=assigned_work_order_ids
+        ).select_related(
+            "vehicle"
+        ).order_by(
+            "-work_order_id"
+        )
+    else:
+        work_orders = WorkOrders.objects.select_related(
+            "vehicle"
+        ).order_by(
+            "-work_order_id"
+        )
 
     return render(
         request,
@@ -319,28 +413,42 @@ def work_order_list(request):
 def add_work_order_part(request, work_order_id):
     work_order = get_object_or_404(
         WorkOrders,
-        work_order_id=work_order_id,
+        work_order_id=work_order_id
     )
 
+    if work_order.status != "PENDING":
+        return redirect(
+            "work_order_financial_summary",
+            work_order_id=work_order_id
+        )
+
     if request.method == "POST":
-        form = WorkOrderPartForm(request.POST, work_order=work_order)
+        form = WorkOrderPartForm(
+            request.POST,
+            work_order=work_order
+        )
 
         if form.is_valid():
             work_order_part = form.save(commit=False)
             work_order_part.work_order = work_order
-            work_order_part.unit_price_snapshot = work_order_part.part.unit_price
+            work_order_part.unit_price_snapshot = (
+                work_order_part.part.unit_price
+            )
             work_order_part.save()
 
             return redirect(
                 "add_work_order_part",
-                work_order_id=work_order_id,
+                work_order_id=work_order_id
             )
     else:
         form = WorkOrderPartForm(work_order=work_order)
 
     parts = WorkOrderParts.objects.filter(
         work_order=work_order
-    ).select_related("part", "work_order_task")
+    ).select_related(
+        "part",
+        "work_order_task"
+    )
 
     return render(
         request,
@@ -349,16 +457,23 @@ def add_work_order_part(request, work_order_id):
             "form": form,
             "work_order": work_order,
             "parts": parts,
-        },
+        }
     )
 
 def complete_work_order(request, work_order_id):
+    if (
+        not request.user.is_authenticated
+        or request.user.role not in ["OWNER", "RECEPTIONIST"]
+    ):
+        return HttpResponseForbidden(
+            "Δεν έχεις δικαίωμα ολοκλήρωσης δελτίων εργασίας."
+        )
+
     work_order = get_object_or_404(
         WorkOrders,
         work_order_id=work_order_id
     )
 
-    # Επιτρέπεται ολοκλήρωση μόνο σε εκκρεμή δελτία
     if work_order.status != "PENDING":
         return redirect("work_order_list")
 
@@ -368,23 +483,21 @@ def complete_work_order(request, work_order_id):
             instance=work_order
         )
 
-    if form.is_valid():
-        work_order = form.save(commit=False)
-        work_order.status = "COMPLETED"
-        work_order.updated_at = timezone.now()
-        work_order.save()
+        if form.is_valid():
+            work_order = form.save(commit=False)
+            work_order.status = "COMPLETED"
+            work_order.updated_at = timezone.now()
+            work_order.save()
 
-        # Ολοκλήρωση όλων των εκκρεμών εργασιών
-        WorkOrderTasks.objects.filter(
-            work_order=work_order,
-            status="PENDING"
-        ).update(
-            status="COMPLETED",
-            updated_at=timezone.now()
-        )
+            WorkOrderTasks.objects.filter(
+                work_order=work_order,
+                status="PENDING"
+            ).update(
+                status="COMPLETED",
+                updated_at=timezone.now()
+            )
 
-        return redirect("work_order_list")
-
+            return redirect("work_order_list")
     else:
         form = WorkOrderCompletionForm(
             instance=work_order,
@@ -403,32 +516,59 @@ def complete_work_order(request, work_order_id):
     )
 
 
+
 def cancel_work_order(request, work_order_id):
     work_order = get_object_or_404(
         WorkOrders,
         work_order_id=work_order_id
     )
 
-    # Επιτρέπεται ακύρωση μόνο σε εκκρεμή δελτία
+    # Μόνο ο ιδιοκτήτης επιτρέπεται να ακυρώνει δελτία.
+    if not request.user.is_authenticated or request.user.role != "OWNER":
+        print("AUTHENTICATED:", request.user.is_authenticated)
+        print("USER:", request.user)
+        print("USER ID:", request.user.pk)
+        print("ROLE:", getattr(request.user, "role", None))
+        return HttpResponseForbidden(
+            "Δεν έχεις δικαίωμα ακύρωσης δελτίων εργασίας."
+        )
+
+    # Ακύρωση επιτρέπεται μόνο σε εκκρεμή δελτία.
     if work_order.status != "PENDING":
         return redirect("work_order_list")
 
     if request.method == "POST":
-        work_order.status = "CANCELLED"
-        work_order.updated_at = timezone.now()
-        work_order.save()
+        form = WorkOrderCancellationForm(request.POST)
 
-        return redirect("work_order_list")
+        if form.is_valid():
+            work_order.cancellation_reason = (
+                form.cleaned_data["cancellation_reason"]
+            )
+            work_order.cancelled_by = request.user
+            work_order.status = "CANCELLED"
+            work_order.updated_at = timezone.now()
+
+            work_order.save()
+
+            return redirect("work_order_list")
+
+    else:
+        form = WorkOrderCancellationForm()
 
     return render(
         request,
         "garage/cancel_work_order.html",
         {
             "work_order": work_order,
+            "form": form,
         }
     )
 
+
 def view_work_order(request, work_order_id):
+    if not request.user.is_authenticated:
+        return redirect("user_login")
+
     work_order = get_object_or_404(
         WorkOrders.objects.select_related(
             "vehicle",
@@ -436,6 +576,34 @@ def view_work_order(request, work_order_id):
         ),
         work_order_id=work_order_id
     )
+
+    if request.user.role == "MECHANIC":
+        has_assignment = WorkOrderTasks.objects.filter(
+            work_order=work_order,
+            mechanic=request.user
+        ).exists()
+
+        if not has_assignment:
+            return HttpResponseForbidden(
+                "Δεν έχεις πρόσβαση σε αυτό το δελτίο εργασίας."
+            )
+
+        tasks = WorkOrderTasks.objects.filter(
+            work_order=work_order,
+            mechanic=request.user
+        ).select_related("mechanic")
+
+        return render(
+            request,
+            "garage/work_order_detail.html",
+            {
+                "work_order": work_order,
+                "tasks": tasks,
+                "parts": [],
+                "labor_entries": [],
+                "is_mechanic": True,
+            }
+        )
 
     tasks = WorkOrderTasks.objects.filter(
         work_order=work_order
@@ -457,5 +625,33 @@ def view_work_order(request, work_order_id):
             "tasks": tasks,
             "parts": parts,
             "labor_entries": labor_entries,
+            "is_mechanic": False,
         }
     )
+
+def user_login(request):
+    if request.user.is_authenticated:
+        return redirect("work_order_list")
+
+    if request.method == "POST":
+        username = request.POST.get("username", "").strip()
+        password = request.POST.get("password", "")
+
+        user = authenticate(
+            request,
+            username=username,
+            password=password
+        )
+
+        if user is not None and user.is_active:
+            login(request, user)
+            return redirect("work_order_list")
+
+        messages.error(request, "Λανθασμένο όνομα χρήστη ή κωδικός.")
+
+    return render(request, "garage/login.html")
+
+
+def user_logout(request):
+    logout(request)
+    return redirect("user_login")

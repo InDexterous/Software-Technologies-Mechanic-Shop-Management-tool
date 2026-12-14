@@ -339,34 +339,87 @@ class WorkOrderPhotos(models.Model):
 
 class WorkOrders(models.Model):
     work_order_id = models.BigAutoField(primary_key=True)
-    vehicle = models.ForeignKey(Vehicles, models.DO_NOTHING)
-    opened_by = models.ForeignKey(AppUsers, models.DB_SET_NULL, db_column='opened_by', blank=True, null=True)
+
+    vehicle = models.ForeignKey(
+        Vehicles,
+        models.DO_NOTHING
+    )
+
+    opened_by = models.ForeignKey(
+        AppUsers,
+        models.DB_SET_NULL,
+        db_column='opened_by',
+        blank=True,
+        null=True
+    )
+
     entry_date = models.DateTimeField()
-    exit_date = models.DateTimeField(blank=True, null=True)
+    exit_date = models.DateTimeField(
+        blank=True,
+        null=True
+    )
+
     odometer_km = models.IntegerField()
-    odometer_reason = models.CharField(max_length=250, blank=True, null=True)
+
+    odometer_reason = models.CharField(
+        max_length=250,
+        blank=True,
+        null=True
+    )
+
     customer_complaint = models.CharField(max_length=500)
-    diagnosis = models.TextField(blank=True, null=True)
-    status = models.TextField()  # This field type is a guess.
-    document_kind = models.TextField(blank=True, null=True)  # This field type is a guess.
-    document_number = models.CharField(max_length=20, blank=True, null=True)
-    hourly_rate_snapshot = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True)
-    vat_rate_snapshot = models.DecimalField(max_digits=5, decimal_places=4, blank=True, null=True)
+
+    diagnosis = models.TextField(
+        blank=True,
+        null=True
+    )
+
+    status = models.TextField()
+
+    document_kind = models.TextField(
+        blank=True,
+        null=True
+    )
+
+    document_number = models.CharField(
+        max_length=20,
+        blank=True,
+        null=True
+    )
+
+    # Στοιχεία ακύρωσης
+    cancellation_reason = models.CharField(
+        max_length=250,
+        blank=True,
+        null=True
+    )
+
+    cancelled_by = models.ForeignKey(
+        AppUsers,
+        models.DB_SET_NULL,
+        db_column='cancelled_by',
+        blank=True,
+        null=True,
+        related_name='cancelled_work_orders'
+    )
+
+    hourly_rate_snapshot = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        blank=True,
+        null=True
+    )
+
+    vat_rate_snapshot = models.DecimalField(
+        max_digits=5,
+        decimal_places=4,
+        blank=True,
+        null=True
+    )
+
     created_at = models.DateTimeField()
     updated_at = models.DateTimeField()
 
     class Meta:
         managed = False
         db_table = 'work_orders'
-
-
-class WorkshopSettings(models.Model):
-    settings_id = models.SmallIntegerField(primary_key=True)
-    hourly_rate = models.DecimalField(max_digits=10, decimal_places=2)
-    vat_rate = models.DecimalField(max_digits=5, decimal_places=4)
-    updated_by = models.ForeignKey(AppUsers, models.DB_SET_NULL, db_column='updated_by', blank=True, null=True)
-    updated_at = models.DateTimeField()
-
-    class Meta:
-        managed = False
-        db_table = 'workshop_settings'
