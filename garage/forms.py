@@ -110,6 +110,7 @@ class WorkOrderForm(forms.ModelForm):
 
         return complaint.strip()
 
+    
     def clean(self):
         cleaned_data = super().clean()
 
@@ -147,7 +148,12 @@ class WorkOrderForm(forms.ModelForm):
                         f"Επίλεξε αιτιολογία.",
                     )
 
+        # Κενή αιτιολογία αποθηκεύεται ως NULL, όχι ως κενό string.
+        if not (cleaned_data.get("odometer_reason") or "").strip():
+            cleaned_data["odometer_reason"] = None
+
         return cleaned_data
+
 
 class CustomerForm(forms.ModelForm):
     tax_number = forms.CharField(
@@ -452,3 +458,49 @@ class LaborEntryForm(forms.ModelForm):
             'step': 'any',
             'min': '0.01'
         })
+
+
+class WorkOrderCompletionForm(forms.ModelForm):
+
+    document_kind = forms.ChoiceField(
+        label="Είδος παραστατικού",
+        choices=[
+            ("RECEIPT", "Απόδειξη"),
+            ("INVOICE", "Τιμολόγιο"),
+        ],
+        required=True,
+    )
+
+    exit_date = forms.DateTimeField(
+        label="Ημερομηνία εξόδου",
+        required=True,
+        widget=forms.DateTimeInput(
+            attrs={"type": "datetime-local"},
+            format="%Y-%m-%dT%H:%M",
+        ),
+        input_formats=["%Y-%m-%dT%H:%M"],
+    )
+
+    document_number = forms.CharField(
+        label="Αριθμός παραστατικού",
+        max_length=20,
+        required=True,
+    )
+
+    class Meta:
+        model = WorkOrders
+        fields = [
+            "exit_date",
+            "document_kind",
+            "document_number",
+        ]
+
+    def clean_document_number(self):
+        number = self.cleaned_data["document_number"].strip()
+
+        if not number:
+            raise forms.ValidationError(
+                "Συμπλήρωσε τον αριθμό παραστατικού."
+            )
+
+        return number

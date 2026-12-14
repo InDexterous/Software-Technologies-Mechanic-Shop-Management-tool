@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <title>Οικονομική Σύνοψη Εργασίας</title>
+
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -12,7 +13,7 @@
         }
 
         .container {
-            max-width: 850px;
+            max-width: 1000px;
             margin: auto;
             padding: 25px;
             background: white;
@@ -27,12 +28,17 @@
             width: 100%;
             border-collapse: collapse;
             margin-top: 20px;
+            margin-bottom: 30px;
         }
 
         th, td {
             padding: 12px;
             border-bottom: 1px solid #ddd;
             text-align: left;
+        }
+
+        th {
+            background: #f0f0f0;
         }
 
         .total {
@@ -43,21 +49,104 @@
         .amount {
             text-align: right;
         }
+
+        .back-link {
+            display: inline-block;
+            margin-top: 20px;
+        }
     </style>
 </head>
+
 <body>
 
 <div class="container">
+
     <h1>Οικονομική Σύνοψη Εργασίας</h1>
 
     <h2>Εργασία #{{ work_order.work_order_id }}</h2>
 
+    <h2>1. Αναλυτικά Εργατικά</h2>
+
     <table>
         <tr>
+            <th>Μηχανικός</th>
             <th>Περιγραφή</th>
-            <th class="amount">Ποσό</th>
+            <th>Ώρες</th>
+            <th>Ωριαία χρέωση</th>
+            <th class="amount">Σύνολο</th>
         </tr>
 
+        {% for row in labor_rows %}
+        <tr>
+            <td>
+                {% if row.entry.mechanic %}
+                    {{ row.entry.mechanic.full_name }}
+                {% else %}
+                    Δεν έχει οριστεί
+                {% endif %}
+            </td>
+
+            <td>{{ row.entry.description }}</td>
+
+            <td>{{ row.entry.hours|floatformat:2 }}</td>
+
+            <td>{{ row.entry.hourly_rate|default:"0.00" }} €</td>
+
+            <td class="amount">
+                {{ row.line_total|floatformat:2 }} €
+            </td>
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="5">Δεν υπάρχουν εργατικά.</td>
+        </tr>
+        {% endfor %}
+
+        <tr class="total">
+            <td colspan="4">Σύνολο εργατικών</td>
+            <td class="amount">{{ labor_total|floatformat:2 }} €</td>
+        </tr>
+    </table>
+
+
+    <h2>2. Αναλυτικά Ανταλλακτικά</h2>
+
+    <table>
+        <tr>
+            <th>Ανταλλακτικό</th>
+            <th>Ποσότητα</th>
+            <th>Τιμή μονάδας</th>
+            <th class="amount">Σύνολο</th>
+        </tr>
+
+        {% for row in part_rows %}
+        <tr>
+            <td>{{ row.item.part }}</td>
+
+            <td>{{ row.item.quantity|floatformat:2 }}</td>
+
+            <td>{{ row.item.unit_price_snapshot|floatformat:2 }} €</td>
+
+            <td class="amount">
+                {{ row.line_total|floatformat:2 }} €
+            </td>
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="4">Δεν υπάρχουν ανταλλακτικά.</td>
+        </tr>
+        {% endfor %}
+
+        <tr class="total">
+            <td colspan="3">Σύνολο ανταλλακτικών</td>
+            <td class="amount">{{ parts_total|floatformat:2 }} €</td>
+        </tr>
+    </table>
+
+
+    <h2>3. Οικονομική Σύνοψη</h2>
+
+    <table>
         <tr>
             <td>Εργατικά</td>
             <td class="amount">{{ labor_total|floatformat:2 }} €</td>
@@ -74,7 +163,7 @@
         </tr>
 
         <tr>
-            <td>ΦΠΑ ({{ vat_rate|floatformat:2|default:"0" }} × 100%)</td>
+            <td>ΦΠΑ ({{ vat_percentage|floatformat:0 }}%)</td>
             <td class="amount">{{ vat_amount|floatformat:2 }} €</td>
         </tr>
 
@@ -83,6 +172,11 @@
             <td class="amount">{{ grand_total|floatformat:2 }} €</td>
         </tr>
     </table>
+
+    <a class="back-link" href="{% url 'work_order_list' %}">
+        Επιστροφή στα δελτία εργασίας
+    </a>
+
 </div>
 
 </body>

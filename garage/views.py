@@ -2,7 +2,10 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 from decimal import Decimal
 from .models import WorkOrders, WorkOrderTasks,Parts, WorkOrderParts,LaborEntries
-from .forms import (WorkOrderForm,CustomerForm,VehicleForm,WorkOrderTaskForm,WorkOrderDiagnosisForm,WorkOrderPartForm,LaborEntryForm,MechanicForm)
+from .forms import (WorkOrderForm,CustomerForm,VehicleForm,WorkOrderTaskForm,WorkOrderDiagnosisForm,
+                    WorkOrderPartForm,LaborEntryForm,MechanicForm,WorkOrderCompletionForm,)
+
+
 
 def work_order_financial_summary(request, work_order_id):
     work_order = get_object_or_404(
@@ -12,44 +15,82 @@ def work_order_financial_summary(request, work_order_id):
 
     labor_entries = LaborEntries.objects.filter(
         work_order=work_order
+    ).select_related(
+        'mechanic',
+        'work_order_task'
     )
 
     parts = WorkOrderParts.objects.filter(
         work_order=work_order
+    ).select_related(
+        'part',
+        'work_order_task'
     )
 
+    labor_rows = [
+        {
+            'entry': entry,
+            'line_total': (
+                entry.hours *
+                (entry.hourly_rate or Decimal('0.00'))
+            ).quantize(Decimal('0.01'))
+        }
+        for entry in labor_entries
+    ]
+
+    part_rows = [
+        {
+            'item': item,
+            'line_total': (
+                item.quantity * item.unit_price_snapshot
+            ).quantize(Decimal('0.01'))
+        }
+        for item in parts
+    ]
+
     labor_total = sum(
-        (entry.hours * entry.hourly_rate
-         for entry in labor_entries),
+        (row['line_total'] for row in labor_rows),
         Decimal('0.00')
     )
 
     parts_total = sum(
-        (part.quantity * part.unit_price_snapshot
-         for part in parts),
+        (row['line_total'] for row in part_rows),
         Decimal('0.00')
     )
 
     subtotal = labor_total + parts_total
 
     vat_rate = work_order.vat_rate_snapshot or Decimal('0.0000')
+    vat_percentage = vat_rate * 100
     vat_amount = subtotal * vat_rate
 
-    grand_total = subtotal + vat_amount
+    # Στρογγυλοποίηση στα δύο δεκαδικά
+    labor_total = labor_total.quantize(Decimal('0.01'))
+    parts_total = parts_total.quantize(Decimal('0.01'))
+    subtotal = subtotal.quantize(Decimal('0.01'))
+    vat_amount = vat_amount.quantize(Decimal('0.01'))
+    grand_total = (subtotal + vat_amount).quantize(Decimal('0.01'))
 
     return render(
         request,
         'garage/work_order_financial_summary.html',
         {
             'work_order': work_order,
+            'labor_entries': labor_entries,
+            'parts': parts,
+            'labor_rows': labor_rows,
+            'part_rows': part_rows,
             'labor_total': labor_total,
             'parts_total': parts_total,
             'subtotal': subtotal,
             'vat_rate': vat_rate,
             'vat_amount': vat_amount,
             'grand_total': grand_total,
+            'vat_percentage': vat_percentage,
         }
     )
+
+
 
 def create_mechanic(request):
     if request.method == "POST":
@@ -68,11 +109,19 @@ def create_mechanic(request):
     )
 
 
+
 def add_labor_entry(request, work_order_id):
     work_order = get_object_or_404(
         WorkOrders,
         work_order_id=work_order_id
     )
+
+    # Δεν επιτρέπεται προσθήκη εργατοωρών σε ολοκληρωμένα δελτία
+    if work_order.status != "PENDING":
+        return redirect(
+            "work_order_financial_summary",
+            work_order_id=work_order_id
+        )
 
     if request.method == 'POST':
         form = LaborEntryForm(
@@ -95,7 +144,10 @@ def add_labor_entry(request, work_order_id):
 
     labor_entries = LaborEntries.objects.filter(
         work_order=work_order
-    ).select_related('mechanic', 'work_order_task')
+    ).select_related(
+        'mechanic',
+        'work_order_task'
+    )
 
     return render(
         request,
@@ -108,11 +160,20 @@ def add_labor_entry(request, work_order_id):
     )
 
 
+
+
 def add_work_order_task(request, work_order_id):
     work_order = get_object_or_404(
         WorkOrders,
         work_order_id=work_order_id,
     )
+
+    # Δεν επιτρέπεται προσθήκη εργασιών σε ολοκληρωμένα δελτία
+    if work_order.status != "PENDING":
+        return redirect(
+            "edit_work_order_diagnosis",
+            work_order_id=work_order_id,
+        )
 
     if request.method == "POST":
         form = WorkOrderTaskForm(request.POST)
@@ -132,7 +193,9 @@ def add_work_order_task(request, work_order_id):
     else:
         form = WorkOrderTaskForm()
 
-    tasks = WorkOrderTasks.objects.filter(work_order=work_order)
+    tasks = WorkOrderTasks.objects.filter(
+        work_order=work_order
+    )
 
     return render(
         request,
@@ -143,6 +206,7 @@ def add_work_order_task(request, work_order_id):
             "tasks": tasks,
         },
     )
+
 
 def create_customer(request):
     if request.method == "POST":
@@ -195,19 +259,27 @@ def create_work_order(request):
         form = WorkOrderForm()
 
     return render(request, "garage/work_order_form.html", {"form": form})
+
+
 def edit_work_order_diagnosis(request, work_order_id):
     work_order = get_object_or_404(
         WorkOrders,
         work_order_id=work_order_id,
     )
 
-    if request.method == "POST":
-        form = WorkOrderDiagnosisForm(request.POST, instance=work_order)
+    can_edit = work_order.status == "PENDING"
+
+    if request.method == "POST" and can_edit:
+        form = WorkOrderDiagnosisForm(
+            request.POST,
+            instance=work_order
+        )
 
         if form.is_valid():
             work_order = form.save(commit=False)
             work_order.updated_at = timezone.now()
             work_order.save()
+
             return redirect(
                 "edit_work_order_diagnosis",
                 work_order_id=work_order.work_order_id,
@@ -215,7 +287,13 @@ def edit_work_order_diagnosis(request, work_order_id):
     else:
         form = WorkOrderDiagnosisForm(instance=work_order)
 
-    tasks = WorkOrderTasks.objects.filter(work_order=work_order)
+    if not can_edit:
+        for field in form.fields.values():
+            field.disabled = True
+
+    tasks = WorkOrderTasks.objects.filter(
+        work_order=work_order
+    )
 
     return render(
         request,
@@ -224,8 +302,10 @@ def edit_work_order_diagnosis(request, work_order_id):
             "form": form,
             "work_order": work_order,
             "tasks": tasks,
+            "can_edit": can_edit,
         },
     )
+
 
 def work_order_list(request):
     work_orders = WorkOrders.objects.select_related("vehicle").order_by("-work_order_id")
@@ -270,4 +350,112 @@ def add_work_order_part(request, work_order_id):
             "work_order": work_order,
             "parts": parts,
         },
+    )
+
+def complete_work_order(request, work_order_id):
+    work_order = get_object_or_404(
+        WorkOrders,
+        work_order_id=work_order_id
+    )
+
+    # Επιτρέπεται ολοκλήρωση μόνο σε εκκρεμή δελτία
+    if work_order.status != "PENDING":
+        return redirect("work_order_list")
+
+    if request.method == "POST":
+        form = WorkOrderCompletionForm(
+            request.POST,
+            instance=work_order
+        )
+
+    if form.is_valid():
+        work_order = form.save(commit=False)
+        work_order.status = "COMPLETED"
+        work_order.updated_at = timezone.now()
+        work_order.save()
+
+        # Ολοκλήρωση όλων των εκκρεμών εργασιών
+        WorkOrderTasks.objects.filter(
+            work_order=work_order,
+            status="PENDING"
+        ).update(
+            status="COMPLETED",
+            updated_at=timezone.now()
+        )
+
+        return redirect("work_order_list")
+
+    else:
+        form = WorkOrderCompletionForm(
+            instance=work_order,
+            initial={
+                "exit_date": timezone.localtime()
+            }
+        )
+
+    return render(
+        request,
+        "garage/complete_work_order.html",
+        {
+            "form": form,
+            "work_order": work_order,
+        }
+    )
+
+
+def cancel_work_order(request, work_order_id):
+    work_order = get_object_or_404(
+        WorkOrders,
+        work_order_id=work_order_id
+    )
+
+    # Επιτρέπεται ακύρωση μόνο σε εκκρεμή δελτία
+    if work_order.status != "PENDING":
+        return redirect("work_order_list")
+
+    if request.method == "POST":
+        work_order.status = "CANCELLED"
+        work_order.updated_at = timezone.now()
+        work_order.save()
+
+        return redirect("work_order_list")
+
+    return render(
+        request,
+        "garage/cancel_work_order.html",
+        {
+            "work_order": work_order,
+        }
+    )
+
+def view_work_order(request, work_order_id):
+    work_order = get_object_or_404(
+        WorkOrders.objects.select_related(
+            "vehicle",
+            "vehicle__customer"
+        ),
+        work_order_id=work_order_id
+    )
+
+    tasks = WorkOrderTasks.objects.filter(
+        work_order=work_order
+    ).select_related("mechanic")
+
+    parts = WorkOrderParts.objects.filter(
+        work_order=work_order
+    ).select_related("part", "work_order_task")
+
+    labor_entries = LaborEntries.objects.filter(
+        work_order=work_order
+    ).select_related("mechanic", "work_order_task")
+
+    return render(
+        request,
+        "garage/work_order_detail.html",
+        {
+            "work_order": work_order,
+            "tasks": tasks,
+            "parts": parts,
+            "labor_entries": labor_entries,
+        }
     )

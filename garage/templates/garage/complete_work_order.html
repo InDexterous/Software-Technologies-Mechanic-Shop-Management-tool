@@ -1,0 +1,23 @@
+
+<h1>Ολοκλήρωση δελτίου εργασίας #{{ work_order.work_order_id }}</h1>
+
+<p>
+    Όχημα: {{ work_order.vehicle }}
+</p>
+
+<p>
+    Συμπλήρωσε τα στοιχεία εξόδου και του παραστατικού.
+</p>
+
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+
+    <button type="submit">Ολοκλήρωση δελτίου</button>
+</form>
+
+<p>
+    <a href="{% url 'work_order_list' %}">
+        Επιστροφή στα δελτία
+    </a>
+</p>

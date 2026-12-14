@@ -16,7 +16,9 @@ urlpatterns = [
     path("mechanics/create/",views.create_mechanic,name="create_mechanic"),
     path('work-orders/<int:work_order_id>/labor/',views.add_labor_entry,name='add_labor_entry'),
     path("work-orders/<int:work_order_id>/financial/",views.work_order_financial_summary,name="work_order_financial_summary"),
-    
+    path("work-orders/<int:work_order_id>/complete/",views.complete_work_order,name="complete_work_order"),
+    path("work-orders/<int:work_order_id>/cancel/",views.cancel_work_order,name="cancel_work_order"),
+    path("work-orders/<int:work_order_id>/",views.view_work_order,name="view_work_order"),
     
 
 ]

@@ -1,9 +1,17 @@
+
 <h1>Διάγνωση δελτίου εργασίας #{{ work_order.work_order_id }}</h1>
+
+{% if not can_edit %}
+    <p><strong>Το δελτίο έχει ολοκληρωθεί. Η διάγνωση είναι μόνο για προβολή.</strong></p>
+{% endif %}
 
 <form method="post">
     {% csrf_token %}
     {{ form.as_p }}
-    <button type="submit">Αποθήκευση διάγνωσης</button>
+
+    {% if can_edit %}
+        <button type="submit">Αποθήκευση διάγνωσης</button>
+    {% endif %}
 </form>
 
 <h2>Καταχωρισμένες εργασίες</h2>
@@ -18,11 +26,13 @@
     <p>Δεν έχουν καταχωριστεί εργασίες.</p>
 {% endif %}
 
-<p>
-    <a href="{% url 'add_work_order_task' work_order.work_order_id %}">
-        Προσθήκη εργασίας
-    </a>
-</p>
+{% if can_edit %}
+    <p>
+        <a href="{% url 'add_work_order_task' work_order.work_order_id %}">
+            Προσθήκη εργασίας
+        </a>
+    </p>
+{% endif %}
 
 <p>
     <a href="{% url 'work_order_list' %}">Επιστροφή στα δελτία</a>

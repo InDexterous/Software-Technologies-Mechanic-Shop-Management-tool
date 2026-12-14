@@ -1,14 +1,66 @@
+
 <h1>Δελτία εργασίας</h1>
 
 <ul>
     {% for order in work_orders %}
         <li>
-            Δελτίο #{{ order.work_order_id }} —
+            <strong>Δελτίο #{{ order.work_order_id }}</strong> —
             {{ order.vehicle }} —
-            {{ order.status }}
+
+            {% if order.status == "PENDING" %}
+                <strong>Σε εξέλιξη</strong>
+            {% elif order.status == "COMPLETED" %}
+                <strong>Ολοκληρωμένο</strong>
+            {% elif order.status == "CANCELLED" %}
+                <strong>Ακυρωμένο</strong>
+            {% else %}
+                {{ order.status }}
+            {% endif %}
+
+            <br>
+
+            <a href="{% url 'view_work_order' order.work_order_id %}">
+                Προβολή δελτίου
+            </a>
+
+            |
+
             <a href="{% url 'edit_work_order_diagnosis' order.work_order_id %}">
                 Άνοιγμα διάγνωσης
             </a>
+
+            |
+
+            <a href="{% url 'work_order_financial_summary' order.work_order_id %}">
+                Οικονομική σύνοψη
+            </a>
+
+            {% if order.status == "PENDING" %}
+                |
+                <a href="{% url 'complete_work_order' order.work_order_id %}">
+                    Ολοκλήρωση δελτίου
+                </a>
+
+                |
+                <a href="{% url 'cancel_work_order' order.work_order_id %}">
+                    Ακύρωση δελτίου
+                </a>
+            {% endif %}
+
+            {% if order.status == "COMPLETED" %}
+                <br>
+                Παραστατικό:
+                {% if order.document_kind == "RECEIPT" %}
+                    Απόδειξη
+                {% elif order.document_kind == "INVOICE" %}
+                    Τιμολόγιο
+                {% endif %}
+                — Αριθμός: {{ order.document_number }}
+
+                <br>
+                Ημερομηνία εξόδου:
+                {{ order.exit_date|date:"d/m/Y H:i" }}
+            {% endif %}
         </li>
     {% empty %}
         <li>Δεν υπάρχουν δελτία εργασίας.</li>
