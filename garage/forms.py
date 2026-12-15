@@ -652,3 +652,50 @@ class ServiceTemplatePartForm(forms.ModelForm):
             "part": "Ανταλλακτικό",
             "quantity": "Ποσότητα",
         }
+
+
+class AppUserEditForm(forms.ModelForm):
+    new_password = forms.CharField(
+        label="Νέος κωδικός",
+        required=False,
+        widget=forms.PasswordInput,
+        help_text="Άφησέ το κενό αν δεν θέλεις να αλλάξεις τον κωδικό."
+    )
+
+    class Meta:
+        model = AppUsers
+        fields = [
+            "username",
+            "full_name",
+            "email",
+            "role",
+            "is_active",
+        ]
+        labels = {
+            "username": "Όνομα χρήστη",
+            "full_name": "Ονοματεπώνυμο",
+            "email": "Email",
+            "role": "Ρόλος",
+            "is_active": "Ενεργός λογαριασμός",
+        }
+        widgets = {
+            "role": forms.Select(choices=[
+                ("OWNER", "Ιδιοκτήτης"),
+                ("RECEPTIONIST", "Γραμματεία"),
+                ("MECHANIC", "Μηχανικός"),
+            ]),
+        }
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+
+        new_password = self.cleaned_data.get("new_password")
+        if new_password:
+            user.set_password(new_password)
+
+        user.updated_at = timezone.now()
+
+        if commit:
+            user.save()
+
+        return user

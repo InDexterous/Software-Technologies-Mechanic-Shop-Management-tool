@@ -1,0 +1,80 @@
+
+{% include "garage/navbar.html" %}
+
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <title>Διαχείριση χρηστών</title>
+</head>
+<body>
+
+<h2>Διαχείριση χρηστών</h2>
+
+<table border="1" cellpadding="8">
+    <thead>
+        <tr>
+            <th>Ονοματεπώνυμο</th>
+            <th>Username</th>
+            <th>Email</th>
+            <th>Ρόλος</th>
+            <th>Κατάσταση</th>
+            <th>Ενέργειες</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        {% for user in users %}
+        <tr>
+            <td>{{ user.full_name }}</td>
+            <td>{{ user.username }}</td>
+            <td>{{ user.email|default:"-" }}</td>
+
+            <td>
+                {% if user.role == "OWNER" %}
+                    Ιδιοκτήτης
+                {% elif user.role == "RECEPTIONIST" %}
+                    Γραμματεία
+                {% elif user.role == "MECHANIC" %}
+                    Μηχανικός
+                {% else %}
+                    {{ user.role }}
+                {% endif %}
+            </td>
+
+            <td>
+                {% if user.is_active %}
+                    Ενεργός
+                {% else %}
+                    Ανενεργός
+                {% endif %}
+            </td>
+
+            <td>
+                <a href="{% url 'edit_user' user.user_id %}">
+                    Επεξεργασία
+                </a>
+
+                {% if user.user_id != request.user.user_id and user.role != "OWNER" %}
+                    <form method="POST"
+                          action="{% url 'delete_user' user.user_id %}"
+                          style="display:inline;"
+                          onsubmit="return confirm('Είσαι σίγουρος ότι θέλεις να διαγράψεις αυτόν τον χρήστη;');">
+
+                        {% csrf_token %}
+                        <button type="submit">Διαγραφή</button>
+                    </form>
+                {% endif %}
+            </td>
+        </tr>
+
+        {% empty %}
+        <tr>
+            <td colspan="6">Δεν υπάρχουν χρήστες.</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+</body>
+</html>

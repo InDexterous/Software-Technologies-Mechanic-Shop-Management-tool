@@ -6,6 +6,9 @@ from garage import views
 
 
 urlpatterns = [
+    path("users/", views.user_list, name="user_list"),
+    path("users/<int:user_id>/delete/",views.delete_user,name="delete_user"),
+    path("users/<int:user_id>/edit/", views.edit_user, name="edit_user"),
     path("service-templates/tasks/<int:template_task_id>/parts/add/",views.add_service_template_part,name="add_service_template_part"),
     path("service-templates/<int:template_id>/",views.service_template_detail,name="service_template_detail"),
     path("service-templates/",views.service_template_list,name="service_template_list"),

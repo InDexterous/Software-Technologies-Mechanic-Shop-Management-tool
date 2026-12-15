@@ -1,0 +1,23 @@
+
+{% include "garage/navbar.html" %}
+
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <title>Επεξεργασία χρήστη</title>
+</head>
+<body>
+
+<h2>Επεξεργασία χρήστη: {{ edited_user.full_name }}</h2>
+
+<form method="POST">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Αποθήκευση αλλαγών</button>
+</form>
+
+<a href="{% url 'user_list' %}">Επιστροφή στη λίστα χρηστών</a>
+
+</body>
+</html>

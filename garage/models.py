@@ -160,19 +160,55 @@ class EmailNotifications(models.Model):
         db_table = 'email_notifications'
 
 
+
 class LaborEntries(models.Model):
     labor_entry_id = models.BigAutoField(primary_key=True)
-    work_order = models.ForeignKey('WorkOrders', models.DB_CASCADE)
-    work_order_task = models.ForeignKey('WorkOrderTasks',models.DB_CASCADE,blank=True,null=True)
-    mechanic = models.ForeignKey(AppUsers, models.DB_SET_NULL, blank=True, null=True)
+
+    work_order = models.ForeignKey(
+        'WorkOrders',
+        models.DB_CASCADE
+    )
+
+    work_order_task = models.ForeignKey(
+        'WorkOrderTasks',
+        models.DB_CASCADE,
+        blank=True,
+        null=True
+    )
+
+    mechanic = models.ForeignKey(
+        AppUsers,
+        models.DB_SET_NULL,
+        blank=True,
+        null=True
+    )
+
+    mechanic_name_snapshot = models.CharField(
+        max_length=100,
+        null=True,
+        blank=True
+    )
+
     description = models.CharField(max_length=500)
-    hours = models.DecimalField(max_digits=7, decimal_places=2)
-    hourly_rate = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True)
+
+    hours = models.DecimalField(
+        max_digits=7,
+        decimal_places=2
+    )
+
+    hourly_rate = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        blank=True,
+        null=True
+    )
+
     created_at = models.DateTimeField()
 
     class Meta:
         managed = False
         db_table = 'labor_entries'
+
 
 
 class PartCompatibility(models.Model):
@@ -257,34 +293,53 @@ class Vehicles(models.Model):
     def __str__(self):
         return f"{self.make} {self.model} ({self.registration_no})"
 
+
 class WorkOrderTasks(models.Model):
     work_order_task_id = models.BigAutoField(primary_key=True)
-    work_order = models.ForeignKey('WorkOrders',models.DB_CASCADE)
+
+    work_order = models.ForeignKey(
+        'WorkOrders',
+        models.DB_CASCADE
+    )
+
     task_description = models.CharField(max_length=500)
-    status = models.CharField(max_length=20, default='PENDING')
+
+    status = models.CharField(
+        max_length=20,
+        default='PENDING'
+    )
+
     created_at = models.DateTimeField()
     updated_at = models.DateTimeField()
 
     mechanic = models.ForeignKey(
-    'AppUsers',
-    models.DB_SET_NULL,
-    null=True,
-    blank=True,
-    db_column='mechanic_id',
-    related_name='assigned_work_order_tasks'
-)
+        'AppUsers',
+        models.DB_SET_NULL,
+        null=True,
+        blank=True,
+        db_column='mechanic_id',
+        related_name='assigned_work_order_tasks'
+    )
+
+    mechanic_name_snapshot = models.CharField(
+        max_length=100,
+        null=True,
+        blank=True
+    )
 
     hours_worked = models.DecimalField(
-    max_digits=6,
-    decimal_places=2,
-    default=0
-)
+        max_digits=6,
+        decimal_places=2,
+        default=0
+    )
 
     class Meta:
         managed = False
         db_table = 'work_order_tasks'
+
     def __str__(self):
         return self.task_description
+
 
 class WorkOrderNotes(models.Model):
     note_id = models.BigAutoField(primary_key=True)

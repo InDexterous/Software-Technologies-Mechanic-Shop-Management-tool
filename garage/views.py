@@ -2,14 +2,15 @@ from django.shortcuts import render, redirect, get_object_or_404, render, redire
 from django.utils import timezone
 from django.http import HttpResponseForbidden
 from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db.models import Q,Prefetch
 from decimal import Decimal
 from .models import (WorkOrders,WorkOrderTasks,Parts,WorkOrderParts,LaborEntries,Vehicles,ServiceTemplates,
-ServiceTemplateTasks,ServiceTemplateParts,)
+ServiceTemplateTasks,ServiceTemplateParts,AppUsers)
 from .forms import (WorkOrderForm,CustomerForm,VehicleForm,WorkOrderTaskForm,WorkOrderDiagnosisForm,
 WorkOrderPartForm,LaborEntryForm,MechanicForm,WorkOrderCompletionForm,WorkOrderCancellationForm,
-ReceptionistForm,ServiceTemplateForm,ServiceTemplateTaskForm,ServiceTemplatePartForm,)
+ReceptionistForm,ServiceTemplateForm,ServiceTemplateTaskForm,ServiceTemplatePartForm,AppUserEditForm)
 
 
 
@@ -148,6 +149,7 @@ def create_receptionist(request):
     )
 
 
+
 def add_labor_entry(request, work_order_id):
     if not request.user.is_authenticated:
         return redirect("user_login")
@@ -194,6 +196,11 @@ def add_labor_entry(request, work_order_id):
                 labor_entry.mechanic = request.user
                 labor_entry.hourly_rate = work_order.hourly_rate_snapshot
 
+            if labor_entry.mechanic:
+                labor_entry.mechanic_name_snapshot = (
+                    labor_entry.mechanic.full_name
+                )
+
             labor_entry.save()
 
             return redirect(
@@ -230,6 +237,8 @@ def add_labor_entry(request, work_order_id):
     )
 
 
+
+
 def add_work_order_task(request, work_order_id):
     if (
         not request.user.is_authenticated
@@ -259,6 +268,10 @@ def add_work_order_task(request, work_order_id):
             task.status = "PENDING"
             task.created_at = timezone.now()
             task.updated_at = timezone.now()
+
+            if task.mechanic:
+                task.mechanic_name_snapshot = task.mechanic.full_name
+
             task.save()
 
             return redirect(
@@ -281,6 +294,7 @@ def add_work_order_task(request, work_order_id):
             "tasks": tasks,
         }
     )
+
 
 def create_customer(request):
     if (
@@ -766,6 +780,9 @@ def view_work_order(request, work_order_id):
                 status="PENDING",
                 mechanic=request.user if is_mechanic else None,
                 hours_worked=Decimal("0.00"),
+                mechanic_name_snapshot=(
+                    request.user.full_name if is_mechanic else None
+                ),
                 created_at=now,
                 updated_at=now
             )
@@ -1108,3 +1125,150 @@ def add_service_template_part(request, template_task_id):
         "service_template_detail",
         template_id=template_task.template.template_id
     )
+
+
+@login_required
+def user_list(request):
+    if request.user.role != "OWNER":
+        return HttpResponseForbidden(
+            "Δεν έχεις δικαίωμα διαχείρισης χρηστών."
+        )
+
+    users = AppUsers.objects.all().order_by("role", "full_name")
+
+    return render(
+        request,
+        "garage/user_list.html",
+        {"users": users}
+    )
+
+
+
+@login_required
+def edit_user(request, user_id):
+    if request.user.role != "OWNER":
+        return HttpResponseForbidden(
+            "Δεν έχεις δικαίωμα διαχείρισης χρηστών."
+        )
+
+    user = get_object_or_404(AppUsers, user_id=user_id)
+
+    if request.method == "POST":
+        form = AppUserEditForm(request.POST, instance=user)
+
+        if form.is_valid():
+            new_role = form.cleaned_data["role"]
+            new_is_active = form.cleaned_data["is_active"]
+
+            # Προστασία του συνδεδεμένου OWNER
+            if user.user_id == request.user.user_id:
+                if new_role != "OWNER" or not new_is_active:
+                    messages.error(
+                        request,
+                        "Δεν μπορείς να αλλάξεις τον ρόλο ή να "
+                        "απενεργοποιήσεις τον δικό σου λογαριασμό."
+                    )
+                    return redirect("edit_user", user_id=user.user_id)
+
+            # Προστασία του τελευταίου ενεργού OWNER
+            if user.role == "OWNER" and user.is_active:
+                will_remain_owner = (
+                    new_role == "OWNER" and new_is_active
+                )
+
+                if not will_remain_owner:
+                    other_active_owners = AppUsers.objects.filter(
+                        role="OWNER",
+                        is_active=True
+                    ).exclude(user_id=user.user_id).count()
+
+                    if other_active_owners == 0:
+                        messages.error(
+                            request,
+                            "Πρέπει να υπάρχει τουλάχιστον ένας "
+                            "ενεργός OWNER."
+                        )
+                        return redirect("edit_user", user_id=user.user_id)
+
+            form.save()
+
+            messages.success(
+                request,
+                "Ο χρήστης ενημερώθηκε επιτυχώς."
+            )
+            return redirect("user_list")
+
+    else:
+        form = AppUserEditForm(instance=user)
+
+    return render(request, "garage/user_edit.html", {
+        "form": form,
+        "edited_user": user,
+    })
+
+
+
+
+@login_required
+def delete_user(request, user_id):
+    if request.user.role != "OWNER":
+        return HttpResponseForbidden(
+            "Δεν έχεις δικαίωμα διαχείρισης χρηστών."
+        )
+
+    if request.method != "POST":
+        return HttpResponseForbidden(
+            "Η διαγραφή επιτρέπεται μόνο με POST."
+        )
+
+    user = get_object_or_404(AppUsers, user_id=user_id)
+
+    if user.user_id == request.user.user_id:
+        messages.error(
+            request,
+            "Δεν μπορείς να διαγράψεις τον λογαριασμό σου."
+        )
+        return redirect("user_list")
+
+    if user.role == "OWNER":
+        messages.error(
+            request,
+            "Δεν επιτρέπεται η διαγραφή λογαριασμού OWNER."
+        )
+        return redirect("user_list")
+
+    # Οι παλιές εργασίες και εργατοώρες διατηρούνται
+    # μέσω των mechanic_name_snapshot.
+    historical_relations = {
+        "WorkOrderTasks",
+        "LaborEntries",
+    }
+
+    for relation in AppUsers._meta.related_objects:
+        related_model = relation.related_model
+
+        if related_model.__name__ in historical_relations:
+            continue
+
+        field_name = relation.field.name
+
+        if related_model._base_manager.filter(
+            **{field_name: user}
+        ).exists():
+            messages.error(
+                request,
+                "Ο χρήστης έχει άλλες συνδεδεμένες εγγραφές. "
+                "Δεν επιτρέπεται η διαγραφή του."
+            )
+            return redirect("user_list")
+
+    username = user.username
+    user.delete()
+
+    messages.success(
+        request,
+        f"Ο χρήστης {username} διαγράφηκε επιτυχώς. "
+        "Το ιστορικό εργασιών και εργατοωρών διατηρήθηκε."
+    )
+
+    return redirect("user_list")

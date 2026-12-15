@@ -17,6 +17,12 @@
 <p>Όχημα: {{ work_order.vehicle }}</p>
 <p>VIN: {{ work_order.vehicle.vin }}</p>
 
+<p>
+    <a href="{% url 'vehicle_history' work_order.vehicle.vehicle_id %}">
+        Ιστορικό οχήματος
+    </a>
+</p>
+
 <h2>Στοιχεία πελάτη</h2>
 
 <p>Ονοματεπώνυμο: {{ work_order.vehicle.customer.full_name }}</p>
@@ -24,11 +30,49 @@
 <p>Email: {{ work_order.vehicle.customer.email|default:"—" }}</p>
 
 {% if work_order.status == "PENDING" %}
+
+    {% if not is_mechanic %}
+        <h2>Ενέργειες δελτίου</h2>
+
+        <p>
+            <a href="{% url 'edit_work_order_diagnosis' work_order.work_order_id %}">
+                Επεξεργασία διάγνωσης και εργασιών
+            </a>
+        </p>
+    {% endif %}
+
+    <p>
+        <a href="{% url 'add_work_order_part' work_order.work_order_id %}">
+            Προσθήκη ανταλλακτικού
+        </a>
+    </p>
+
+    <p>
+        <a href="{% url 'add_labor_entry' work_order.work_order_id %}">
+            Καταχώριση εργατοωρών
+        </a>
+    </p>
+
+    {% if not is_mechanic %}
+        <p>
+            <a href="{% url 'complete_work_order' work_order.work_order_id %}">
+                Ολοκλήρωση δελτίου
+            </a>
+        </p>
+    {% endif %}
+
+    {% if user.role == "OWNER" %}
+        <p>
+            <a href="{% url 'cancel_work_order' work_order.work_order_id %}">
+                Ακύρωση δελτίου
+            </a>
+        </p>
+    {% endif %}
+
     <h2>Εφαρμογή προτύπου Service</h2>
 
     <form method="post">
         {% csrf_token %}
-
         <input type="hidden" name="action" value="apply_template">
 
         <label for="template_id">Επιλογή προτύπου:</label>
@@ -47,6 +91,15 @@
 
         <button type="submit">Εφαρμογή προτύπου</button>
     </form>
+
+{% endif %}
+
+{% if not is_mechanic %}
+    <p>
+        <a href="{% url 'work_order_financial_summary' work_order.work_order_id %}">
+            Οικονομική σύνοψη
+        </a>
+    </p>
 {% endif %}
 
 <h2>Εργασίες</h2>
@@ -60,21 +113,24 @@
             {{ task.get_status_display|default:task.status }}
 
             — Μηχανικός:
-            {{ task.mechanic|default:"Δεν έχει οριστεί" }}
+            {% if task.mechanic %}
+                {{ task.mechanic.full_name }}
+            {% elif task.mechanic_name_snapshot %}
+                <del>{{ task.mechanic_name_snapshot }}</del>
+                <small>(Διαγραμμένος λογαριασμός)</small>
+            {% else %}
+                Δεν έχει οριστεί
+            {% endif %}
 
             {% if is_mechanic and work_order.status == "PENDING" and task.status == "PENDING" %}
                 <form method="post" style="display:inline;">
                     {% csrf_token %}
-
                     <input
                         type="hidden"
                         name="task_id"
                         value="{{ task.work_order_task_id }}"
                     >
-
-                    <button type="submit">
-                        Ολοκλήρωση εργασίας
-                    </button>
+                    <button type="submit">Ολοκλήρωση εργασίας</button>
                 </form>
             {% endif %}
         </li>
@@ -106,7 +162,15 @@
             <li>
                 {{ entry.description }}
                 — {{ entry.hours }} ώρες
-                — Μηχανικός: {{ entry.mechanic|default:"—" }}
+                — Μηχανικός:
+                {% if entry.mechanic %}
+                    {{ entry.mechanic.full_name }}
+                {% elif entry.mechanic_name_snapshot %}
+                    <del>{{ entry.mechanic_name_snapshot }}</del>
+                    <small>(Διαγραμμένος λογαριασμός)</small>
+                {% else %}
+                    —
+                {% endif %}
             </li>
         {% empty %}
             <li>Δεν υπάρχουν καταχωρισμένες εργατοώρες.</li>

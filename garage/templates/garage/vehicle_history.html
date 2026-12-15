@@ -18,7 +18,11 @@
 {% for order in work_orders %}
     <section>
         <h4>Δελτίο #{{ order.work_order_id }}</h4>
-
+<p>
+    <a href="{% url 'view_work_order' order.work_order_id %}">
+        Προβολή δελτίου εργασίας
+    </a>
+</p>
         <p><strong>Ημερομηνία εισόδου:</strong> {{ order.entry_date|date:"d/m/Y H:i" }}</p>
         <p><strong>Ημερομηνία εξόδου:</strong>
             {% if order.exit_date %}
@@ -37,7 +41,15 @@
         {% for task in order.history_tasks %}
             <p>
                 {{ task.task_description }}
-                — Μηχανικός: {{ task.mechanic }}
+                — Μηχανικός:
+                {% if task.mechanic %}
+                    {{ task.mechanic.full_name }}
+                {% elif task.mechanic_name_snapshot %}
+                    <del>{{ task.mechanic_name_snapshot }}</del>
+                    <small>(Διαγραμμένος λογαριασμός)</small>
+                {% else %}
+                    —
+                {% endif %}
                 — Ώρες: {{ task.hours_worked }}
                 — Κατάσταση: {{ task.status }}
             </p>
@@ -56,7 +68,15 @@
         {% for labor in order.history_labor_entries %}
             <p>
                 {{ labor.description }}
-                — Μηχανικός: {{ labor.mechanic }}
+                — Μηχανικός:
+                {% if labor.mechanic %}
+                    {{ labor.mechanic.full_name }}
+                {% elif labor.mechanic_name_snapshot %}
+                    <del>{{ labor.mechanic_name_snapshot }}</del>
+                    <small>(Διαγραμμένος λογαριασμός)</small>
+                {% else %}
+                    —
+                {% endif %}
                 — Ώρες: {{ labor.hours }}
             </p>
         {% empty %}
