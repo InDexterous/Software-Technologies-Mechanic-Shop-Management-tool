@@ -1,0 +1,61 @@
+
+{% include "garage/navbar.html" %}
+
+<h1>{{ template.name }}</h1>
+<p>{{ template.description|default:"-" }}</p>
+
+<h2>Προσθήκη εργασίας</h2>
+
+<form method="POST">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Προσθήκη εργασίας</button>
+</form>
+
+<hr>
+
+<h2>Εργασίες και ανταλλακτικά προτύπου</h2>
+
+{% for task in tasks %}
+    <section>
+        <h3>{{ task.task_description }}</h3>
+        <p>Προεπιλεγμένες ώρες: {{ task.default_hours|default:"-" }}</p>
+
+        <h4>Ανταλλακτικά</h4>
+
+        <ul>
+            {% for item in task.servicetemplateparts_set.all %}
+                <li>
+                    {{ item.part.description }} — Ποσότητα: {{ item.quantity }}
+                </li>
+            {% empty %}
+                <li>Δεν έχουν προστεθεί ανταλλακτικά.</li>
+            {% endfor %}
+        </ul>
+
+        <form method="POST"
+              action="{% url 'add_service_template_part' task.template_task_id %}">
+            {% csrf_token %}
+            {% with part_form=part_forms|default:None %}
+                <label>Ανταλλακτικό:</label>
+                <select name="part" required>
+                    <option value="">Επίλεξε ανταλλακτικό</option>
+                    {% for part in available_parts %}
+                        <option value="{{ part.pk }}">{{ part.description }}</option>
+                    {% endfor %}
+                </select>
+
+                <label>Ποσότητα:</label>
+                <input type="number" name="quantity"
+                       step="0.01" min="0.01" required>
+
+                <button type="submit">Προσθήκη ανταλλακτικού</button>
+            {% endwith %}
+        </form>
+    </section>
+    <hr>
+{% empty %}
+    <p>Δεν υπάρχουν εργασίες στο πρότυπο.</p>
+{% endfor %}
+
+<a href="{% url 'service_template_list' %}">Επιστροφή στα πρότυπα</a>

@@ -1,0 +1,12 @@
+
+{% include "garage/navbar.html" %}
+
+<h1>Δημιουργία προτύπου Service</h1>
+
+<form method="POST">
+    {% csrf_token %}
+    {{ form.as_p }}
+
+    <button type="submit">Αποθήκευση</button>
+    <a href="{% url 'service_template_list' %}">Ακύρωση</a>
+</form>

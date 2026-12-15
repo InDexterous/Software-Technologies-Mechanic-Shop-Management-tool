@@ -1,0 +1,72 @@
+
+{% include "garage/navbar.html" %}
+
+<h2>Ιστορικό οχήματος</h2>
+
+<h3>Στοιχεία οχήματος</h3>
+
+<p><strong>Μάρκα:</strong> {{ vehicle.make }}</p>
+<p><strong>Μοντέλο:</strong> {{ vehicle.model }}</p>
+<p><strong>Πινακίδα:</strong> {{ vehicle.registration_no }}</p>
+<p><strong>VIN:</strong> {{ vehicle.vin }}</p>
+<p><strong>Πελάτης:</strong> {{ vehicle.customer }}</p>
+
+<hr>
+
+<h3>Προηγούμενες επισκέψεις</h3>
+
+{% for order in work_orders %}
+    <section>
+        <h4>Δελτίο #{{ order.work_order_id }}</h4>
+
+        <p><strong>Ημερομηνία εισόδου:</strong> {{ order.entry_date|date:"d/m/Y H:i" }}</p>
+        <p><strong>Ημερομηνία εξόδου:</strong>
+            {% if order.exit_date %}
+                {{ order.exit_date|date:"d/m/Y H:i" }}
+            {% else %}
+                Δεν έχει ολοκληρωθεί
+            {% endif %}
+        </p>
+
+        <p><strong>Χιλιόμετρα:</strong> {{ order.odometer_km }}</p>
+        <p><strong>Περιγραφή βλάβης:</strong> {{ order.customer_complaint }}</p>
+        <p><strong>Διάγνωση:</strong> {{ order.diagnosis|default:"Δεν έχει καταχωριστεί" }}</p>
+        <p><strong>Κατάσταση:</strong> {{ order.status }}</p>
+
+        <h5>Εργασίες</h5>
+        {% for task in order.history_tasks %}
+            <p>
+                {{ task.task_description }}
+                — Μηχανικός: {{ task.mechanic }}
+                — Ώρες: {{ task.hours_worked }}
+                — Κατάσταση: {{ task.status }}
+            </p>
+        {% empty %}
+            <p>Δεν υπάρχουν καταχωρισμένες εργασίες.</p>
+        {% endfor %}
+
+        <h5>Ανταλλακτικά</h5>
+        {% for item in order.history_parts %}
+            <p>{{ item.part }} — Ποσότητα: {{ item.quantity }}</p>
+        {% empty %}
+            <p>Δεν υπάρχουν καταχωρισμένα ανταλλακτικά.</p>
+        {% endfor %}
+
+        <h5>Εργατοώρες</h5>
+        {% for labor in order.history_labor_entries %}
+            <p>
+                {{ labor.description }}
+                — Μηχανικός: {{ labor.mechanic }}
+                — Ώρες: {{ labor.hours }}
+            </p>
+        {% empty %}
+            <p>Δεν υπάρχουν καταχωρισμένες εργατοώρες.</p>
+        {% endfor %}
+    </section>
+
+    <hr>
+{% empty %}
+    <p>Δεν υπάρχει ιστορικό για το συγκεκριμένο όχημα.</p>
+{% endfor %}
+
+<a href="{% url 'work_order_list' %}">Επιστροφή στα δελτία εργασίας</a>

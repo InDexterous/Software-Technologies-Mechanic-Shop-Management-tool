@@ -3,11 +3,13 @@ from django.utils import timezone
 from django.http import HttpResponseForbidden
 from django.contrib.auth import authenticate, login, logout
 from django.contrib import messages
-from django.db.models import Q
+from django.db.models import Q,Prefetch
 from decimal import Decimal
-from .models import (WorkOrders, WorkOrderTasks,Parts, WorkOrderParts,LaborEntries)
+from .models import (WorkOrders,WorkOrderTasks,Parts,WorkOrderParts,LaborEntries,Vehicles,ServiceTemplates,
+ServiceTemplateTasks,ServiceTemplateParts,)
 from .forms import (WorkOrderForm,CustomerForm,VehicleForm,WorkOrderTaskForm,WorkOrderDiagnosisForm,
-WorkOrderPartForm,LaborEntryForm,MechanicForm,WorkOrderCompletionForm,WorkOrderCancellationForm,ReceptionistForm)
+WorkOrderPartForm,LaborEntryForm,MechanicForm,WorkOrderCompletionForm,WorkOrderCancellationForm,
+ReceptionistForm,ServiceTemplateForm,ServiceTemplateTaskForm,ServiceTemplatePartForm,)
 
 
 
@@ -706,10 +708,101 @@ def view_work_order(request, work_order_id):
         work_order_id=work_order_id
     )
 
+    is_mechanic = request.user.role == "MECHANIC"
+
+    # Εφαρμογή προτύπου Service
+    if request.method == "POST" and request.POST.get("action") == "apply_template":
+
+        if request.user.role not in ["OWNER", "RECEPTIONIST", "MECHANIC"]:
+            return HttpResponseForbidden(
+                "Δεν έχεις δικαίωμα εφαρμογής προτύπων."
+            )
+
+        if work_order.status != "PENDING":
+            return HttpResponseForbidden(
+                "Το δελτίο εργασίας δεν είναι πλέον εκκρεμές."
+            )
+
+        # Ο μηχανικός πρέπει να έχει ήδη ανάθεση στο δελτίο.
+        if is_mechanic:
+            has_assignment = WorkOrderTasks.objects.filter(
+                work_order=work_order,
+                mechanic=request.user
+            ).exists()
+
+            if not has_assignment:
+                return HttpResponseForbidden(
+                    "Δεν έχεις πρόσβαση σε αυτό το δελτίο εργασίας."
+                )
+
+        template_id = request.POST.get("template_id", "").strip()
+
+        if not template_id.isdigit():
+            messages.error(request, "Επίλεξε έγκυρο πρότυπο.")
+            return redirect(
+                "view_work_order",
+                work_order_id=work_order_id
+            )
+
+        template = get_object_or_404(
+            ServiceTemplates,
+            template_id=int(template_id),
+            is_active=True
+        )
+
+        template_tasks = ServiceTemplateTasks.objects.filter(
+            template=template
+        ).order_by("template_task_id")
+
+        added_tasks = 0
+        added_parts = 0
+
+        for template_task in template_tasks:
+            now = timezone.now()
+
+            task = WorkOrderTasks.objects.create(
+                work_order=work_order,
+                task_description=template_task.task_description,
+                status="PENDING",
+                mechanic=request.user if is_mechanic else None,
+                hours_worked=Decimal("0.00"),
+                created_at=now,
+                updated_at=now
+            )
+
+            added_tasks += 1
+
+            template_parts = ServiceTemplateParts.objects.filter(
+                template_task=template_task
+            ).select_related("part")
+
+            for template_part in template_parts:
+                WorkOrderParts.objects.create(
+                    work_order_task=task,
+                    work_order=work_order,
+                    part=template_part.part,
+                    quantity=template_part.quantity,
+                    unit_price_snapshot=template_part.part.unit_price
+                )
+
+                added_parts += 1
+
+        messages.success(
+            request,
+            f"Το πρότυπο εφαρμόστηκε. "
+            f"Προστέθηκαν {added_tasks} εργασίες "
+            f"και {added_parts} ανταλλακτικά."
+        )
+
+        return redirect(
+            "view_work_order",
+            work_order_id=work_order_id
+        )
+
     # Ολοκλήρωση μεμονωμένης εργασίας από μηχανικό
     if request.method == "POST":
 
-        if request.user.role != "MECHANIC":
+        if not is_mechanic:
             return HttpResponseForbidden(
                 "Δεν έχεις δικαίωμα ολοκλήρωσης εργασιών."
             )
@@ -742,8 +835,13 @@ def view_work_order(request, work_order_id):
             work_order_id=work_order_id
         )
 
+    # Πρότυπα που μπορούν να εφαρμοστούν
+    available_templates = ServiceTemplates.objects.filter(
+        is_active=True
+    ).order_by("name")
+
     # Προβολή από μηχανικό
-    if request.user.role == "MECHANIC":
+    if is_mechanic:
 
         has_assignment = WorkOrderTasks.objects.filter(
             work_order=work_order,
@@ -769,6 +867,7 @@ def view_work_order(request, work_order_id):
                 "parts": [],
                 "labor_entries": [],
                 "is_mechanic": True,
+                "available_templates": available_templates,
             }
         )
 
@@ -794,6 +893,7 @@ def view_work_order(request, work_order_id):
             "parts": parts,
             "labor_entries": labor_entries,
             "is_mechanic": False,
+            "available_templates": available_templates,
         }
     )
 
@@ -829,3 +929,182 @@ def user_login(request):
 def user_logout(request):
     logout(request)
     return redirect("user_login")
+
+def vehicle_history(request, vehicle_id):
+    if not request.user.is_authenticated:
+        return redirect("user_login")
+
+    vehicle = get_object_or_404(
+        Vehicles.objects.select_related("customer"),
+        vehicle_id=vehicle_id
+    )
+
+    work_orders = (
+        WorkOrders.objects
+        .filter(vehicle_id=vehicle_id)
+        .order_by("-entry_date")
+        .prefetch_related(
+            Prefetch(
+                "workordertasks_set",
+                queryset=WorkOrderTasks.objects.select_related("mechanic"),
+                to_attr="history_tasks"
+            ),
+            Prefetch(
+                "workorderparts_set",
+                queryset=WorkOrderParts.objects.select_related("part"),
+                to_attr="history_parts"
+            ),
+            Prefetch(
+                "laborentries_set",
+                queryset=LaborEntries.objects.select_related("mechanic"),
+                to_attr="history_labor_entries"
+            )
+        )
+    )
+
+    return render(
+        request,
+        "garage/vehicle_history.html",
+        {
+            "vehicle": vehicle,
+            "work_orders": work_orders
+        }
+    )
+
+def service_template_list(request):
+    if not request.user.is_authenticated:
+        return redirect("user_login")
+
+    if request.user.role not in ["OWNER", "RECEPTIONIST"]:
+        return HttpResponseForbidden(
+            "Δεν έχεις δικαίωμα προβολής προτύπων."
+        )
+
+    templates = ServiceTemplates.objects.all().order_by("name")
+
+    return render(
+        request,
+        "garage/service_template_list.html",
+        {"templates": templates}
+    )
+
+def create_service_template(request):
+    if not request.user.is_authenticated:
+        return redirect("user_login")
+
+    if request.user.role != "OWNER":
+        return HttpResponseForbidden(
+            "Μόνο ο ιδιοκτήτης μπορεί να δημιουργήσει πρότυπα."
+        )
+
+    if request.method == "POST":
+        form = ServiceTemplateForm(request.POST)
+
+        if form.is_valid():
+            template = form.save(commit=False)
+            template.created_by = request.user
+            template.created_at = timezone.now()
+            template.save()
+
+            messages.success(
+                request,
+                "Το πρότυπο δημιουργήθηκε επιτυχώς."
+            )
+
+            return redirect("service_template_list")
+    else:
+        form = ServiceTemplateForm(initial={"is_active": True})
+
+    return render(
+        request,
+        "garage/service_template_form.html",
+        {"form": form}
+    )
+
+def service_template_detail(request, template_id):
+    if not request.user.is_authenticated:
+        return redirect("user_login")
+
+    if request.user.role != "OWNER":
+        return HttpResponseForbidden(
+            "Μόνο ο ιδιοκτήτης μπορεί να επεξεργάζεται πρότυπα."
+        )
+
+    template = get_object_or_404(
+        ServiceTemplates,
+        template_id=template_id
+    )
+
+    if request.method == "POST":
+        form = ServiceTemplateTaskForm(request.POST)
+
+        if form.is_valid():
+            task = form.save(commit=False)
+            task.template = template
+            task.save()
+
+            messages.success(
+                request,
+                "Η εργασία προστέθηκε στο πρότυπο."
+            )
+
+            return redirect(
+                "service_template_detail",
+                template_id=template_id
+            )
+    else:
+        form = ServiceTemplateTaskForm()
+
+    tasks = (
+        ServiceTemplateTasks.objects
+        .filter(template=template)
+        .order_by("template_task_id")
+        .prefetch_related("servicetemplateparts_set__part")
+    )
+
+    available_parts = Parts.objects.filter(
+        is_active=True
+    ).order_by("description")
+
+    return render(
+        request,
+        "garage/service_template_detail.html",
+        {
+            "template": template,
+            "tasks": tasks,
+            "form": form,
+            "available_parts": available_parts,
+        }
+    )
+
+def add_service_template_part(request, template_task_id):
+    if not request.user.is_authenticated:
+        return redirect("user_login")
+
+    if request.user.role != "OWNER":
+        return HttpResponseForbidden(
+            "Μόνο ο ιδιοκτήτης μπορεί να επεξεργάζεται πρότυπα."
+        )
+
+    template_task = get_object_or_404(
+        ServiceTemplateTasks.objects.select_related("template"),
+        template_task_id=template_task_id
+    )
+
+    if request.method == "POST":
+        form = ServiceTemplatePartForm(request.POST)
+
+        if form.is_valid():
+            template_part = form.save(commit=False)
+            template_part.template_task = template_task
+            template_part.save()
+
+            messages.success(
+                request,
+                "Το ανταλλακτικό προστέθηκε επιτυχώς."
+            )
+
+    return redirect(
+        "service_template_detail",
+        template_id=template_task.template.template_id
+    )

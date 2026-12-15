@@ -3,171 +3,84 @@
 
 <h1>Δελτία εργασίας</h1>
 
-<h2>Αναζήτηση δελτίων</h2>
+<form method="get">
+    <label>Αριθμός δελτίου:</label>
+    <input type="text" name="work_order_id"
+           value="{{ filters.work_order_id }}">
 
-<form method="GET">
-    <p>
-        <label>Αριθμός δελτίου:</label>
-        <input
-            type="text"
-            name="work_order_id"
-            value="{{ filters.work_order_id }}"
-        >
-    </p>
+    <label>Πινακίδα:</label>
+    <input type="text" name="registration_no"
+           value="{{ filters.registration_no }}">
 
-    <p>
-        <label>Αριθμός κυκλοφορίας:</label>
-        <input
-            type="text"
-            name="registration_no"
-            value="{{ filters.registration_no }}"
-        >
-    </p>
+    <label>Μάρκα:</label>
+    <input type="text" name="make"
+           value="{{ filters.make }}">
 
-    <p>
-        <label>Μάρκα:</label>
-        <input
-            type="text"
-            name="make"
-            value="{{ filters.make }}"
-        >
-    </p>
+    <label>Μοντέλο:</label>
+    <input type="text" name="model"
+           value="{{ filters.model }}">
 
-    <p>
-        <label>Μοντέλο:</label>
-        <input
-            type="text"
-            name="model"
-            value="{{ filters.model }}"
-        >
-    </p>
+    <label>Πελάτης:</label>
+    <input type="text" name="customer_name"
+           value="{{ filters.customer_name }}">
 
-    <p>
-        <label>Ονοματεπώνυμο πελάτη:</label>
-        <input
-            type="text"
-            name="customer_name"
-            value="{{ filters.customer_name }}"
-        >
-    </p>
-
-    <p>
-        <label>Κατάσταση:</label>
-        <select name="status">
-            <option value="">Όλες</option>
-
-            <option value="PENDING"
-                {% if filters.status == "PENDING" %}selected{% endif %}>
-                Σε εξέλιξη
-            </option>
-
-            <option value="COMPLETED"
-                {% if filters.status == "COMPLETED" %}selected{% endif %}>
-                Ολοκληρωμένο
-            </option>
-
-            <option value="CANCELLED"
-                {% if filters.status == "CANCELLED" %}selected{% endif %}>
-                Ακυρωμένο
-            </option>
-        </select>
-    </p>
+    <label>Κατάσταση:</label>
+    <select name="status">
+        <option value="">Όλες</option>
+        <option value="PENDING"
+            {% if filters.status == "PENDING" %}selected{% endif %}>
+            Εκκρεμές
+        </option>
+        <option value="COMPLETED"
+            {% if filters.status == "COMPLETED" %}selected{% endif %}>
+            Ολοκληρωμένο
+        </option>
+        <option value="CANCELLED"
+            {% if filters.status == "CANCELLED" %}selected{% endif %}>
+            Ακυρωμένο
+        </option>
+    </select>
 
     <button type="submit">Αναζήτηση</button>
-
-    <a href="{% url 'work_order_list' %}">
-        <button type="button">Καθαρισμός φίλτρων</button>
-    </a>
+    <a href="{% url 'work_order_list' %}">Καθαρισμός</a>
 </form>
 
 <hr>
 
-<h2>Αποτελέσματα</h2>
+<table border="1" cellpadding="8">
+    <thead>
+        <tr>
+            <th>Αριθμός</th>
+            <th>Όχημα</th>
+            <th>Πινακίδα</th>
+            <th>Πελάτης</th>
+            <th>Ημερομηνία εισόδου</th>
+            <th>Χιλιόμετρα</th>
+            <th>Κατάσταση</th>
+            <th>Ενέργειες</th>
+        </tr>
+    </thead>
 
-<ul>
-    {% for order in work_orders %}
-        <li>
-            <strong>Δελτίο #{{ order.work_order_id }}</strong> —
-            {{ order.vehicle }} —
-
-            {% if order.status == "PENDING" %}
-                <strong>Σε εξέλιξη</strong>
-            {% elif order.status == "COMPLETED" %}
-                <strong>Ολοκληρωμένο</strong>
-            {% elif order.status == "CANCELLED" %}
-                <strong>Ακυρωμένο</strong>
-            {% else %}
-                {{ order.status }}
-            {% endif %}
-
-            <br>
-
-            <a href="{% url 'view_work_order' order.work_order_id %}">
-                Προβολή δελτίου
-            </a>
-
-            |
-
-            <a href="{% url 'edit_work_order_diagnosis' order.work_order_id %}">
-                Άνοιγμα διάγνωσης
-            </a>
-
-            {% if order.status == "PENDING" %}
-                |
-                <a href="{% url 'add_work_order_part' order.work_order_id %}">
-                    Προσθήκη ανταλλακτικού
+    <tbody>
+        {% for order in work_orders %}
+        <tr>
+            <td>{{ order.work_order_id }}</td>
+            <td>{{ order.vehicle.make }} {{ order.vehicle.model }}</td>
+            <td>{{ order.vehicle.registration_no }}</td>
+            <td>{{ order.vehicle.customer.full_name }}</td>
+            <td>{{ order.entry_date|date:"d/m/Y H:i" }}</td>
+            <td>{{ order.odometer_km }}</td>
+            <td>{{ order.status }}</td>
+            <td>
+                <a href="{% url 'view_work_order' order.work_order_id %}">
+                    Προβολή
                 </a>
-            {% endif %}
-
-            |
-
-            <a href="{% url 'work_order_financial_summary' order.work_order_id %}">
-                Οικονομική σύνοψη
-            </a>
-
-            {% if order.status == "PENDING" %}
-                |
-                <a href="{% url 'complete_work_order' order.work_order_id %}">
-                    Ολοκλήρωση δελτίου
-                </a>
-
-                |
-                <a href="{% url 'cancel_work_order' order.work_order_id %}">
-                    Ακύρωση δελτίου
-                </a>
-            {% endif %}
-
-            {% if order.status == "COMPLETED" %}
-                <br>
-                Παραστατικό:
-                {% if order.document_kind == "RECEIPT" %}
-                    Απόδειξη
-                {% elif order.document_kind == "INVOICE" %}
-                    Τιμολόγιο
-                {% endif %}
-                — Αριθμός: {{ order.document_number }}
-
-                <br>
-                Ημερομηνία εξόδου:
-                {{ order.exit_date|date:"d/m/Y H:i" }}
-            {% endif %}
-
-            {% if order.status == "CANCELLED" %}
-                <br>
-                <strong>Αιτιολογία ακύρωσης:</strong>
-                {{ order.cancellation_reason|default:"Δεν καταχωρίστηκε αιτιολογία." }}
-
-                <br>
-                <strong>Ακυρώθηκε από:</strong>
-                {% if order.cancelled_by %}
-                    {{ order.cancelled_by.full_name }}
-                {% else %}
-                    Άγνωστος χρήστης
-                {% endif %}
-            {% endif %}
-        </li>
-
-    {% empty %}
-        <li>Δεν βρέθηκαν δελτία εργασίας με αυτά τα κριτήρια.</li>
-    {% endfor %}
-</ul>
+            </td>
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="8">Δεν βρέθηκαν δελτία εργασίας.</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>

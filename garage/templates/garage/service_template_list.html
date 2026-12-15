@@ -1,0 +1,45 @@
+
+{% include "garage/navbar.html" %}
+
+{% block content %}
+<h2>Πρότυπα εργασιών / Service</h2>
+
+{% if user.role == "OWNER" %}
+    <a href="{% url 'create_service_template' %}">
+        <button type="button">Νέο πρότυπο</button>
+    </a>
+{% endif %}
+
+<table>
+    <thead>
+        <tr>
+            <th>Ονομασία</th>
+            <th>Περιγραφή</th>
+            <th>Κατάσταση</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for template in templates %}
+        <tr>
+            <td>
+    {% if user.role == "OWNER" %}
+        <a href="{% url 'service_template_detail' template.template_id %}">
+            {{ template.name }}
+        </a>
+    {% else %}
+        {{ template.name }}
+    {% endif %}
+</td>
+            <td>{{ template.description|default:"-" }}</td>
+            <td>
+                {% if template.is_active %}Ενεργό{% else %}Ανενεργό{% endif %}
+            </td>
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="3">Δεν υπάρχουν πρότυπα.</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

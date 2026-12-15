@@ -1,5 +1,6 @@
 from django import forms
-from .models import (WorkOrders,Customers,Vehicles,WorkOrderTasks,Parts,WorkOrderParts,AppUsers,LaborEntries)
+from .models import (WorkOrders,Customers,Vehicles,WorkOrderTasks,Parts,WorkOrderParts,AppUsers,LaborEntries,
+                     ServiceTemplates,ServiceTemplateTasks,ServiceTemplateParts)
 from django.utils import timezone
 
 
@@ -75,6 +76,7 @@ class ReceptionistForm(forms.ModelForm):
 
         return receptionist
 
+
 class WorkOrderForm(forms.ModelForm):
     odometer_km = forms.IntegerField(
         label="Χιλιόμετρα",
@@ -136,18 +138,21 @@ class WorkOrderForm(forms.ModelForm):
         complaint = self.cleaned_data.get("customer_complaint")
 
         if not complaint or not complaint.strip():
-            raise forms.ValidationError("Συμπλήρωσε το παράπονο του πελάτη.")
+            raise forms.ValidationError(
+                "Συμπλήρωσε το παράπονο του πελάτη."
+            )
 
         return complaint.strip()
 
-    
     def clean(self):
         cleaned_data = super().clean()
 
         vehicle = cleaned_data.get("vehicle")
         odometer_km = cleaned_data.get("odometer_km")
         odometer_reason = cleaned_data.get("odometer_reason")
-        other_reason = (cleaned_data.get("odometer_reason_other") or "").strip()
+        other_reason = (
+            cleaned_data.get("odometer_reason_other") or ""
+        ).strip()
 
         # Αν επιλέχθηκε «Άλλο», απαιτείται περιγραφή.
         if odometer_reason == "OTHER":
@@ -160,16 +165,24 @@ class WorkOrderForm(forms.ModelForm):
                 odometer_reason = f"Άλλο: {other_reason}"
                 cleaned_data["odometer_reason"] = odometer_reason
 
-        # Έλεγχος έναντι της προηγούμενης εντολής εργασίας του οχήματος.
+        # Έλεγχος έναντι της μεγαλύτερης προηγούμενης
+        # ένδειξης χιλιομέτρων του συγκεκριμένου οχήματος.
         if vehicle and odometer_km is not None:
             previous_order = (
                 WorkOrders.objects
                 .filter(vehicle=vehicle)
-                .order_by("-entry_date", "-work_order_id")
+                .order_by(
+                    "-odometer_km",
+                    "-entry_date",
+                    "-work_order_id"
+                )
                 .first()
             )
 
-            if previous_order and odometer_km < previous_order.odometer_km:
+            if (
+                previous_order
+                and odometer_km < previous_order.odometer_km
+            ):
                 if not (odometer_reason or "").strip():
                     self.add_error(
                         "odometer_reason",
@@ -178,11 +191,12 @@ class WorkOrderForm(forms.ModelForm):
                         f"Επίλεξε αιτιολογία.",
                     )
 
-        # Κενή αιτιολογία αποθηκεύεται ως NULL, όχι ως κενό string.
+        # Κενή αιτιολογία αποθηκεύεται ως NULL.
         if not (cleaned_data.get("odometer_reason") or "").strip():
             cleaned_data["odometer_reason"] = None
 
         return cleaned_data
+
 
 
 class CustomerForm(forms.ModelForm):
@@ -599,3 +613,42 @@ class WorkOrderCancellationForm(forms.ModelForm):
             )
 
         return reason
+
+class ServiceTemplateForm(forms.ModelForm):
+    class Meta:
+        model = ServiceTemplates
+        fields = ["name", "description", "is_active"]
+        labels = {
+            "name": "Ονομασία προτύπου",
+            "description": "Περιγραφή",
+            "is_active": "Ενεργό",
+        }
+        widgets = {
+            "description": forms.Textarea(attrs={"rows": 3}),
+        }
+
+
+class ServiceTemplateTaskForm(forms.ModelForm):
+    class Meta:
+        model = ServiceTemplateTasks
+        fields = ["task_description", "default_hours"]
+        labels = {
+            "task_description": "Περιγραφή εργασίας",
+            "default_hours": "Εκτιμώμενες ώρες",
+        }
+
+
+class ServiceTemplatePartForm(forms.ModelForm):
+    part = forms.ModelChoiceField(
+        queryset=Parts.objects.filter(is_active=True).order_by("description"),
+        label="Ανταλλακτικό",
+        empty_label="Επίλεξε ανταλλακτικό",
+    )
+
+    class Meta:
+        model = ServiceTemplateParts
+        fields = ["part", "quantity"]
+        labels = {
+            "part": "Ανταλλακτικό",
+            "quantity": "Ποσότητα",
+        }
