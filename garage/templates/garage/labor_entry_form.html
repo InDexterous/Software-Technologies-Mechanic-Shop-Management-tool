@@ -1,4 +1,4 @@
-
+{% include "garage/navbar.html" %}
 <!DOCTYPE html>
 <html lang="el">
 <head>
@@ -120,8 +120,11 @@
                 <th>Εργασία</th>
                 <th>Περιγραφή</th>
                 <th>Ώρες</th>
-                <th>Ωριαία Χρέωση</th>
-                <th>Κόστος</th>
+
+                {% if not is_mechanic %}
+                    <th>Ωριαία Χρέωση</th>
+                    <th>Κόστος</th>
+                {% endif %}
             </tr>
         </thead>
 
@@ -144,25 +147,31 @@
                         {{ entry.hours }}
                     </td>
 
-                    <td>
-                        {{ entry.hourly_rate|default:"-" }} €
-                    </td>
+                    {% if not is_mechanic %}
+                        <td>
+                            {{ entry.hourly_rate|default:"-" }} €
+                        </td>
 
-                    <td>
-                        {% if entry.hourly_rate != None %}
-                            {{ entry.hours|floatformat:2 }}
-                            ×
-                            {{ entry.hourly_rate }}
-                            €
-                        {% else %}
-                            -
-                        {% endif %}
-                    </td>
+                        <td>
+                            {% if entry.hourly_rate != None %}
+                                {{ entry.hours|floatformat:2 }}
+                                ×
+                                {{ entry.hourly_rate }}
+                                €
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                    {% endif %}
                 </tr>
 
             {% empty %}
                 <tr>
-                    <td colspan="6" class="empty">
+                    {% if is_mechanic %}
+                        <td colspan="4" class="empty">
+                    {% else %}
+                        <td colspan="6" class="empty">
+                    {% endif %}
                         Δεν υπάρχουν καταχωρισμένα εργατικά.
                     </td>
                 </tr>

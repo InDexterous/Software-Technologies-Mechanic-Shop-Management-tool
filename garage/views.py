@@ -123,6 +123,26 @@ def create_mechanic(request):
         {"form": form}
     )
 
+def create_receptionist(request):
+    if not request.user.is_authenticated or request.user.role != "OWNER":
+        return HttpResponseForbidden(
+            "Δεν έχεις δικαίωμα δημιουργίας γραμματείας."
+        )
+
+    if request.method == "POST":
+        form = ReceptionistForm(request.POST)
+
+        if form.is_valid():
+            form.save()
+            return redirect("create_receptionist")
+    else:
+        form = ReceptionistForm()
+
+    return render(
+        request,
+        "garage/receptionist_form.html",
+        {"form": form}
+    )
 
 
 def add_labor_entry(request, work_order_id):
@@ -142,7 +162,9 @@ def add_labor_entry(request, work_order_id):
     if work_order.status != "PENDING":
         return redirect("work_order_list")
 
-    if request.user.role == "MECHANIC":
+    is_mechanic = request.user.role == "MECHANIC"
+
+    if is_mechanic:
         has_assignment = WorkOrderTasks.objects.filter(
             work_order=work_order,
             mechanic=request.user
@@ -156,7 +178,8 @@ def add_labor_entry(request, work_order_id):
     if request.method == "POST":
         form = LaborEntryForm(
             request.POST,
-            work_order=work_order
+            work_order=work_order,
+            user=request.user
         )
 
         if form.is_valid():
@@ -164,8 +187,9 @@ def add_labor_entry(request, work_order_id):
             labor_entry.work_order = work_order
             labor_entry.created_at = timezone.now()
 
-            if request.user.role == "MECHANIC":
+            if is_mechanic:
                 labor_entry.mechanic = request.user
+                labor_entry.hourly_rate = work_order.hourly_rate_snapshot
 
             labor_entry.save()
 
@@ -174,7 +198,10 @@ def add_labor_entry(request, work_order_id):
                 work_order_id=work_order_id
             )
     else:
-        form = LaborEntryForm(work_order=work_order)
+        form = LaborEntryForm(
+            work_order=work_order,
+            user=request.user
+        )
 
     labor_entries = LaborEntries.objects.filter(
         work_order=work_order
@@ -183,7 +210,7 @@ def add_labor_entry(request, work_order_id):
         "work_order_task"
     )
 
-    if request.user.role == "MECHANIC":
+    if is_mechanic:
         labor_entries = labor_entries.filter(
             mechanic=request.user
         )
@@ -195,9 +222,10 @@ def add_labor_entry(request, work_order_id):
             "form": form,
             "work_order": work_order,
             "labor_entries": labor_entries,
-            "is_mechanic": request.user.role == "MECHANIC",
+            "is_mechanic": is_mechanic,
         }
     )
+
 
 def add_work_order_task(request, work_order_id):
     if (
@@ -410,22 +438,42 @@ def work_order_list(request):
         {"work_orders": work_orders},
     )
 
+
 def add_work_order_part(request, work_order_id):
+    if not request.user.is_authenticated:
+        return redirect("user_login")
+
+    if request.user.role not in ["OWNER", "RECEPTIONIST", "MECHANIC"]:
+        return HttpResponseForbidden(
+            "Δεν έχεις δικαίωμα προσθήκης ανταλλακτικών."
+        )
+
     work_order = get_object_or_404(
         WorkOrders,
         work_order_id=work_order_id
     )
 
     if work_order.status != "PENDING":
-        return redirect(
-            "work_order_financial_summary",
-            work_order_id=work_order_id
-        )
+        return redirect("work_order_list")
+
+    is_mechanic = request.user.role == "MECHANIC"
+
+    if is_mechanic:
+        has_assignment = WorkOrderTasks.objects.filter(
+            work_order=work_order,
+            mechanic=request.user
+        ).exists()
+
+        if not has_assignment:
+            return HttpResponseForbidden(
+                "Δεν έχεις πρόσβαση σε αυτό το δελτίο."
+            )
 
     if request.method == "POST":
         form = WorkOrderPartForm(
             request.POST,
-            work_order=work_order
+            work_order=work_order,
+            user=request.user
         )
 
         if form.is_valid():
@@ -441,7 +489,10 @@ def add_work_order_part(request, work_order_id):
                 work_order_id=work_order_id
             )
     else:
-        form = WorkOrderPartForm(work_order=work_order)
+        form = WorkOrderPartForm(
+            work_order=work_order,
+            user=request.user
+        )
 
     parts = WorkOrderParts.objects.filter(
         work_order=work_order
@@ -457,8 +508,10 @@ def add_work_order_part(request, work_order_id):
             "form": form,
             "work_order": work_order,
             "parts": parts,
+            "is_mechanic": is_mechanic,
         }
     )
+
 
 def complete_work_order(request, work_order_id):
     if (

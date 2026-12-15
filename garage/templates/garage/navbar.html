@@ -1,0 +1,27 @@
+
+<div style="padding: 12px; margin-bottom: 20px; background: #eeeeee; border-radius: 6px;">
+    {% if user.is_authenticated %}
+        <strong>Συνδεδεμένος χρήστης:</strong>
+        {{ user.full_name }}
+
+        |
+
+        <strong>Ρόλος:</strong>
+        {% if user.role == "OWNER" %}
+            Ιδιοκτήτης
+        {% elif user.role == "RECEPTIONIST" %}
+            Γραμματεία
+        {% elif user.role == "MECHANIC" %}
+            Μηχανικός
+        {% else %}
+            {{ user.role }}
+        {% endif %}
+
+        |
+
+        <form method="post" action="{% url 'user_logout' %}" style="display: inline;">
+            {% csrf_token %}
+            <button type="submit">Αποσύνδεση</button>
+        </form>
+    {% endif %}
+</div>

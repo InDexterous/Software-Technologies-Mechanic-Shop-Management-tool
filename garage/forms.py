@@ -1,5 +1,5 @@
 from django import forms
-from .models import (WorkOrders,Customers,Vehicles,WorkOrderTasks,Parts,WorkOrderParts,AppUsers)
+from .models import (WorkOrders,Customers,Vehicles,WorkOrderTasks,Parts,WorkOrderParts,AppUsers,LaborEntries)
 from django.utils import timezone
 
 
@@ -44,6 +44,36 @@ class MechanicForm(forms.ModelForm):
             mechanic.save()
 
         return mechanic
+
+class ReceptionistForm(forms.ModelForm):
+    password = forms.CharField(
+        label="Κωδικός",
+        widget=forms.PasswordInput
+    )
+
+    class Meta:
+        model = AppUsers
+        fields = ["username", "full_name", "email", "password"]
+        labels = {
+            "username": "Όνομα χρήστη",
+            "full_name": "Ονοματεπώνυμο",
+            "email": "Email",
+        }
+
+    def save(self, commit=True):
+        receptionist = super().save(commit=False)
+        receptionist.role = "RECEPTIONIST"
+        receptionist.is_active = True
+        receptionist.set_password(self.cleaned_data["password"])
+
+        if commit:
+            from django.utils import timezone
+            now = timezone.now()
+            receptionist.created_at = now
+            receptionist.updated_at = now
+            receptionist.save()
+
+        return receptionist
 
 class WorkOrderForm(forms.ModelForm):
     odometer_km = forms.IntegerField(
@@ -356,7 +386,9 @@ class WorkOrderTaskForm(forms.ModelForm):
 
 class WorkOrderPartForm(forms.ModelForm):
     part = forms.ModelChoiceField(
-        queryset=Parts.objects.filter(is_active=True).order_by("description"),
+        queryset=Parts.objects.filter(
+            is_active=True
+        ).order_by("description"),
         label="Ανταλλακτικό",
         empty_label="Επίλεξε ανταλλακτικό",
     )
@@ -375,19 +407,29 @@ class WorkOrderPartForm(forms.ModelForm):
             "work_order_task": "Εργασία (προαιρετικά)",
         }
 
-    def __init__(self, *args, work_order=None, **kwargs):
+    def __init__(self, *args, work_order=None, user=None, **kwargs):
         super().__init__(*args, **kwargs)
 
         self.work_order = work_order
+        self.user = user
+
         self.fields["work_order_task"].required = False
         self.fields["work_order_task"].empty_label = "Επίλεξε εργασία"
 
         if work_order is not None:
-            self.fields["work_order_task"].queryset = (
-                WorkOrderTasks.objects.filter(work_order=work_order)
+            tasks = WorkOrderTasks.objects.filter(
+                work_order=work_order
             )
+
+            if user and user.role == "MECHANIC":
+                tasks = tasks.filter(mechanic=user)
+
+            self.fields["work_order_task"].queryset = tasks
         else:
-            self.fields["work_order_task"].queryset = WorkOrderTasks.objects.none()
+            self.fields["work_order_task"].queryset = (
+                WorkOrderTasks.objects.none()
+            )
+
     def clean(self):
         cleaned_data = super().clean()
         work_order_task = cleaned_data.get("work_order_task")
@@ -400,6 +442,16 @@ class WorkOrderPartForm(forms.ModelForm):
                     "Η εργασία δεν ανήκει στο συγκεκριμένο δελτίο.",
                 )
 
+            if (
+                self.user
+                and self.user.role == "MECHANIC"
+                and work_order_task.mechanic_id != self.user.pk
+            ):
+                self.add_error(
+                    "work_order_task",
+                    "Δεν μπορείς να επιλέξεις εργασία άλλου μηχανικού.",
+                )
+
         if part and not part.is_active:
             self.add_error(
                 "part",
@@ -408,8 +460,6 @@ class WorkOrderPartForm(forms.ModelForm):
 
         return cleaned_data
 
-from django import forms
-from .models import LaborEntries, AppUsers, WorkOrderTasks
 
 
 class LaborEntryForm(forms.ModelForm):
@@ -438,26 +488,38 @@ class LaborEntryForm(forms.ModelForm):
             'hourly_rate': forms.NumberInput(attrs={'step': '0.01', 'min': '0'}),
         }
 
-    def __init__(self, *args, work_order=None, **kwargs):
+    def __init__(self, *args, work_order=None, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+
         self.fields['hourly_rate'].required = True
         self.fields['hours'].required = True
         self.fields['mechanic'].required = True
         self.fields['description'].required = True
+
         self.fields['mechanic'].queryset = AppUsers.objects.filter(
             role='MECHANIC',
             is_active=True
         )
 
         if work_order:
-            self.fields['work_order_task'].queryset = WorkOrderTasks.objects.filter(
+            tasks = WorkOrderTasks.objects.filter(
                 work_order=work_order
             )
 
-        self.fields['hours'].widget.attrs.update({
-            'step': 'any',
-            'min': '0.01'
-        })
+            if user and user.role == "MECHANIC":
+                tasks = tasks.filter(mechanic=user)
+
+            self.fields['work_order_task'].queryset = tasks
+
+        else:
+            self.fields['work_order_task'].queryset = (
+                WorkOrderTasks.objects.none()
+            )
+
+        if user and user.role == "MECHANIC":
+            self.fields.pop('mechanic')
+            self.fields.pop('hourly_rate')
+
 
 
 class WorkOrderCompletionForm(forms.ModelForm):

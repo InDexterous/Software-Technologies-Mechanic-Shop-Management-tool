@@ -1,0 +1,12 @@
+
+{% include "garage/navbar.html" %}
+
+<h2>Δημιουργία Γραμματέα</h2>
+
+<form method="POST">
+    {% csrf_token %}
+
+    {{ form.as_p }}
+
+    <button type="submit">Δημιουργία Χρήστη</button>
+</form>

@@ -1,4 +1,4 @@
-
+{% include "garage/navbar.html" %}
 <h1>Δελτία εργασίας</h1>
 
 <ul>
@@ -28,6 +28,13 @@
             <a href="{% url 'edit_work_order_diagnosis' order.work_order_id %}">
                 Άνοιγμα διάγνωσης
             </a>
+
+            {% if order.status == "PENDING" %}
+                |
+                <a href="{% url 'add_work_order_part' order.work_order_id %}">
+                    Προσθήκη ανταλλακτικού
+                </a>
+            {% endif %}
 
             |
 

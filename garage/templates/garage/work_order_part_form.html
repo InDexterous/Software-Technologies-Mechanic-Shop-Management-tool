@@ -1,3 +1,4 @@
+{% include "garage/navbar.html" %}
 <h1>Προσθήκη ανταλλακτικού στο δελτίο #{{ work_order.work_order_id }}</h1>
 
 <form method="post">
@@ -13,8 +14,12 @@
         {% for item in parts %}
             <li>
                 {{ item.part.description }} —
-                Ποσότητα: {{ item.quantity }} —
-                Τιμή μονάδας: {{ item.unit_price_snapshot }} €
+                Ποσότητα: {{ item.quantity }}
+
+                {% if not is_mechanic %}
+                    — Τιμή μονάδας: {{ item.unit_price_snapshot }} €
+                {% endif %}
+
                 {% if item.work_order_task %}
                     — Εργασία: {{ item.work_order_task.task_description }}
                 {% endif %}
