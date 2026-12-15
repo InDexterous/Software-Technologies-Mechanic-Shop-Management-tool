@@ -1,7 +1,10 @@
+
 {% include "garage/navbar.html" %}
+
 <h1>Δελτίο εργασίας #{{ work_order.work_order_id }}</h1>
 
 <h2>Στοιχεία δελτίου</h2>
+
 <p>Κατάσταση: {{ work_order.status }}</p>
 <p>Ημερομηνία εισόδου: {{ work_order.entry_date|date:"d/m/Y H:i" }}</p>
 <p>Χιλιόμετρα: {{ work_order.odometer_km }}</p>
@@ -10,20 +13,44 @@
 <p>Διάγνωση: {{ work_order.diagnosis|default:"—" }}</p>
 
 <h2>Στοιχεία οχήματος</h2>
+
 <p>Όχημα: {{ work_order.vehicle }}</p>
 <p>VIN: {{ work_order.vehicle.vin }}</p>
 
 <h2>Στοιχεία πελάτη</h2>
+
 <p>Ονοματεπώνυμο: {{ work_order.vehicle.customer.full_name }}</p>
 <p>Τηλέφωνο: {{ work_order.vehicle.customer.phone }}</p>
 <p>Email: {{ work_order.vehicle.customer.email|default:"—" }}</p>
 
 <h2>Εργασίες</h2>
+
 <ul>
     {% for task in tasks %}
         <li>
-            {{ task.task_description }}
-            — {{ task.get_status_display|default:task.status }}
+            <strong>{{ task.task_description }}</strong>
+
+            — Κατάσταση:
+            {{ task.get_status_display|default:task.status }}
+
+            — Μηχανικός:
+            {{ task.mechanic|default:"Δεν έχει οριστεί" }}
+
+            {% if is_mechanic and work_order.status == "PENDING" and task.status == "PENDING" %}
+                <form method="post" style="display:inline;">
+                    {% csrf_token %}
+
+                    <input
+                        type="hidden"
+                        name="task_id"
+                        value="{{ task.work_order_task_id }}"
+                    >
+
+                    <button type="submit">
+                        Ολοκλήρωση εργασίας
+                    </button>
+                </form>
+            {% endif %}
         </li>
     {% empty %}
         <li>Δεν υπάρχουν εργασίες.</li>
@@ -32,34 +59,38 @@
 
 {% if not is_mechanic %}
 
-<h2>Ανταλλακτικά</h2>
-<ul>
-    {% for item in parts %}
-        <li>
-            {{ item.part.description }}
-            — Ποσότητα: {{ item.quantity }}
-            — Τιμή: {{ item.unit_price_snapshot }} €
-        </li>
-    {% empty %}
-        <li>Δεν υπάρχουν ανταλλακτικά.</li>
-    {% endfor %}
-</ul>
+    <h2>Ανταλλακτικά</h2>
 
-<h2>Εργατοώρες</h2>
-<ul>
-    {% for entry in labor_entries %}
-        <li>
-            {{ entry.description }}
-            — {{ entry.hours }} ώρες
-            — Μηχανικός: {{ entry.mechanic|default:"—" }}
-        </li>
-    {% empty %}
-        <li>Δεν υπάρχουν καταχωρισμένες εργατοώρες.</li>
-    {% endfor %}
-</ul>
+    <ul>
+        {% for item in parts %}
+            <li>
+                {{ item.part.description }}
+                — Ποσότητα: {{ item.quantity }}
+                — Τιμή: {{ item.unit_price_snapshot }} €
+            </li>
+        {% empty %}
+            <li>Δεν υπάρχουν ανταλλακτικά.</li>
+        {% endfor %}
+    </ul>
+
+    <h2>Εργατοώρες</h2>
+
+    <ul>
+        {% for entry in labor_entries %}
+            <li>
+                {{ entry.description }}
+                — {{ entry.hours }} ώρες
+                — Μηχανικός: {{ entry.mechanic|default:"—" }}
+            </li>
+        {% empty %}
+            <li>Δεν υπάρχουν καταχωρισμένες εργατοώρες.</li>
+        {% endfor %}
+    </ul>
 
 {% endif %}
 
 <p>
-    <a href="{% url 'work_order_list' %}">Επιστροφή στα δελτία</a>
+    <a href="{% url 'work_order_list' %}">
+        Επιστροφή στα δελτία
+    </a>
 </p>

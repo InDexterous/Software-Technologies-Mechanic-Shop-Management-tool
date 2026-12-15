@@ -3,10 +3,11 @@ from django.utils import timezone
 from django.http import HttpResponseForbidden
 from django.contrib.auth import authenticate, login, logout
 from django.contrib import messages
+from django.db.models import Q
 from decimal import Decimal
 from .models import (WorkOrders, WorkOrderTasks,Parts, WorkOrderParts,LaborEntries)
 from .forms import (WorkOrderForm,CustomerForm,VehicleForm,WorkOrderTaskForm,WorkOrderDiagnosisForm,
-WorkOrderPartForm,LaborEntryForm,MechanicForm,WorkOrderCompletionForm,WorkOrderCancellationForm)
+WorkOrderPartForm,LaborEntryForm,MechanicForm,WorkOrderCompletionForm,WorkOrderCancellationForm,ReceptionistForm)
 
 
 
@@ -410,6 +411,7 @@ def work_order_list(request):
     if not request.user.is_authenticated:
         return redirect("user_login")
 
+    # Βασικό queryset
     if request.user.role == "MECHANIC":
         assigned_work_order_ids = WorkOrderTasks.objects.filter(
             mechanic=request.user
@@ -420,22 +422,95 @@ def work_order_list(request):
 
         work_orders = WorkOrders.objects.filter(
             work_order_id__in=assigned_work_order_ids
-        ).select_related(
-            "vehicle"
-        ).order_by(
-            "-work_order_id"
         )
     else:
-        work_orders = WorkOrders.objects.select_related(
-            "vehicle"
-        ).order_by(
-            "-work_order_id"
+        work_orders = WorkOrders.objects.all()
+
+    work_orders = work_orders.select_related(
+        "vehicle",
+        "vehicle__customer"
+    ).order_by("-work_order_id")
+
+    # Κριτήρια αναζήτησης
+    order_id = request.GET.get("work_order_id", "").strip()
+    registration_no = request.GET.get("registration_no", "").strip()
+    make = request.GET.get("make", "").strip()
+    model = request.GET.get("model", "").strip()
+    customer_name = request.GET.get("customer_name", "").strip()
+    status = request.GET.get("status", "").strip()
+
+    if order_id:
+        if order_id.isdigit():
+            work_orders = work_orders.filter(
+                work_order_id=int(order_id)
+            )
+        else:
+            work_orders = work_orders.none()
+
+    if registration_no:
+        greek_to_latin = str.maketrans({
+            "Α": "A", "Β": "B", "Ε": "E",
+            "Ζ": "Z", "Η": "H", "Ι": "I",
+            "Κ": "K", "Μ": "M", "Ν": "N",
+            "Ο": "O", "Ρ": "P", "Τ": "T",
+            "Υ": "Y", "Χ": "X",
+            "α": "a", "β": "b", "ε": "e",
+            "ζ": "z", "η": "h", "ι": "i",
+            "κ": "k", "μ": "m", "ν": "n",
+            "ο": "o", "ρ": "p", "τ": "t",
+            "υ": "y", "χ": "x",
+        })
+
+        latin_to_greek = str.maketrans(
+            "ABEZHIKMNOPTYXabez hikmnoptyx".replace(" ", ""),
+            "ΑΒΕΖΗΙΚΜΝΟΡΤΥΧαβεζηικμνορτυχ"
         )
+
+        latin_version = registration_no.translate(greek_to_latin)
+        greek_version = registration_no.translate(latin_to_greek)
+
+        work_orders = work_orders.filter(
+            vehicle__registration_no__icontains=registration_no
+        ) | work_orders.filter(
+            vehicle__registration_no__icontains=latin_version
+        ) | work_orders.filter(
+            vehicle__registration_no__icontains=greek_version
+        )
+
+        work_orders = work_orders.distinct()
+
+        if make:
+            work_orders = work_orders.filter(
+                vehicle__make__icontains=make
+            )
+
+        if model:
+            work_orders = work_orders.filter(
+                vehicle__model__icontains=model
+            )
+
+        if customer_name:
+            work_orders = work_orders.filter(
+                vehicle__customer__full_name__icontains=customer_name
+            )
+
+        if status in ["PENDING", "COMPLETED", "CANCELLED"]:
+            work_orders = work_orders.filter(status=status)
 
     return render(
         request,
         "garage/work_order_list.html",
-        {"work_orders": work_orders},
+        {
+            "work_orders": work_orders,
+            "filters": {
+                "work_order_id": order_id,
+                "registration_no": registration_no,
+                "make": make,
+                "model": model,
+                "customer_name": customer_name,
+                "status": status,
+            },
+        },
     )
 
 
@@ -618,6 +693,7 @@ def cancel_work_order(request, work_order_id):
     )
 
 
+
 def view_work_order(request, work_order_id):
     if not request.user.is_authenticated:
         return redirect("user_login")
@@ -630,7 +706,45 @@ def view_work_order(request, work_order_id):
         work_order_id=work_order_id
     )
 
+    # Ολοκλήρωση μεμονωμένης εργασίας από μηχανικό
+    if request.method == "POST":
+
+        if request.user.role != "MECHANIC":
+            return HttpResponseForbidden(
+                "Δεν έχεις δικαίωμα ολοκλήρωσης εργασιών."
+            )
+
+        if work_order.status != "PENDING":
+            return HttpResponseForbidden(
+                "Το δελτίο εργασίας δεν είναι πλέον εκκρεμές."
+            )
+
+        task_id = request.POST.get("task_id")
+
+        task = get_object_or_404(
+            WorkOrderTasks,
+            work_order_task_id=task_id,
+            work_order=work_order,
+            mechanic=request.user
+        )
+
+        if task.status != "PENDING":
+            return HttpResponseForbidden(
+                "Η εργασία δεν είναι πλέον εκκρεμής."
+            )
+
+        task.status = "COMPLETED"
+        task.updated_at = timezone.now()
+        task.save(update_fields=["status", "updated_at"])
+
+        return redirect(
+            "view_work_order",
+            work_order_id=work_order_id
+        )
+
+    # Προβολή από μηχανικό
     if request.user.role == "MECHANIC":
+
         has_assignment = WorkOrderTasks.objects.filter(
             work_order=work_order,
             mechanic=request.user
@@ -658,6 +772,7 @@ def view_work_order(request, work_order_id):
             }
         )
 
+    # Προβολή από OWNER / RECEPTIONIST
     tasks = WorkOrderTasks.objects.filter(
         work_order=work_order
     ).select_related("mechanic")
@@ -682,9 +797,15 @@ def view_work_order(request, work_order_id):
         }
     )
 
+def home(request):
+    if not request.user.is_authenticated:
+        return redirect("user_login")
+
+    return render(request, "garage/home.html")
+
 def user_login(request):
     if request.user.is_authenticated:
-        return redirect("work_order_list")
+        return redirect("home")
 
     if request.method == "POST":
         username = request.POST.get("username", "").strip()
@@ -698,7 +819,7 @@ def user_login(request):
 
         if user is not None and user.is_active:
             login(request, user)
-            return redirect("work_order_list")
+            return redirect("home")
 
         messages.error(request, "Λανθασμένο όνομα χρήστη ή κωδικός.")
 

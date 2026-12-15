@@ -1,4 +1,18 @@
+    <hr>
 
+    <a href="{% url 'home' %}">Αρχική</a>
+    |
+    <a href="{% url 'work_order_list' %}">Δελτία εργασίας</a>
+
+    {% if user.role == "OWNER" or user.role == "RECEPTIONIST" %}
+        |
+        <a href="{% url 'create_work_order' %}">Νέο δελτίο</a>
+        |
+        <a href="{% url 'create_customer' %}">Νέος πελάτης</a>
+        |
+        <a href="{% url 'create_vehicle' %}">Νέο όχημα</a>
+    {% endif %}
+    
 <div style="padding: 12px; margin-bottom: 20px; background: #eeeeee; border-radius: 6px;">
     {% if user.is_authenticated %}
         <strong>Συνδεδεμένος χρήστης:</strong>

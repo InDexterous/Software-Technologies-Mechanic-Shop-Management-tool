@@ -1,10 +1,12 @@
-from garage.views import (add_work_order_task, create_customer,create_vehicle,create_work_order,edit_work_order_diagnosis,work_order_list,add_work_order_part)
+from garage.views import (add_work_order_task, create_customer,create_vehicle,create_work_order,
+                            edit_work_order_diagnosis,work_order_list,add_work_order_part)
 from django.contrib import admin
 from django.urls import path
 from garage import views
 
 
 urlpatterns = [
+    path("", views.home, name="home"),
     path("admin/", admin.site.urls),
     path("customers/new/", create_customer, name="create_customer"),
     path("vehicles/new/", create_vehicle, name="create_vehicle"),

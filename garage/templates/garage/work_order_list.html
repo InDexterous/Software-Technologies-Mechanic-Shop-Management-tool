@@ -1,5 +1,88 @@
+
 {% include "garage/navbar.html" %}
+
 <h1>Δελτία εργασίας</h1>
+
+<h2>Αναζήτηση δελτίων</h2>
+
+<form method="GET">
+    <p>
+        <label>Αριθμός δελτίου:</label>
+        <input
+            type="text"
+            name="work_order_id"
+            value="{{ filters.work_order_id }}"
+        >
+    </p>
+
+    <p>
+        <label>Αριθμός κυκλοφορίας:</label>
+        <input
+            type="text"
+            name="registration_no"
+            value="{{ filters.registration_no }}"
+        >
+    </p>
+
+    <p>
+        <label>Μάρκα:</label>
+        <input
+            type="text"
+            name="make"
+            value="{{ filters.make }}"
+        >
+    </p>
+
+    <p>
+        <label>Μοντέλο:</label>
+        <input
+            type="text"
+            name="model"
+            value="{{ filters.model }}"
+        >
+    </p>
+
+    <p>
+        <label>Ονοματεπώνυμο πελάτη:</label>
+        <input
+            type="text"
+            name="customer_name"
+            value="{{ filters.customer_name }}"
+        >
+    </p>
+
+    <p>
+        <label>Κατάσταση:</label>
+        <select name="status">
+            <option value="">Όλες</option>
+
+            <option value="PENDING"
+                {% if filters.status == "PENDING" %}selected{% endif %}>
+                Σε εξέλιξη
+            </option>
+
+            <option value="COMPLETED"
+                {% if filters.status == "COMPLETED" %}selected{% endif %}>
+                Ολοκληρωμένο
+            </option>
+
+            <option value="CANCELLED"
+                {% if filters.status == "CANCELLED" %}selected{% endif %}>
+                Ακυρωμένο
+            </option>
+        </select>
+    </p>
+
+    <button type="submit">Αναζήτηση</button>
+
+    <a href="{% url 'work_order_list' %}">
+        <button type="button">Καθαρισμός φίλτρων</button>
+    </a>
+</form>
+
+<hr>
+
+<h2>Αποτελέσματα</h2>
 
 <ul>
     {% for order in work_orders %}
@@ -83,7 +166,8 @@
                 {% endif %}
             {% endif %}
         </li>
+
     {% empty %}
-        <li>Δεν υπάρχουν δελτία εργασίας.</li>
+        <li>Δεν βρέθηκαν δελτία εργασίας με αυτά τα κριτήρια.</li>
     {% endfor %}
 </ul>
