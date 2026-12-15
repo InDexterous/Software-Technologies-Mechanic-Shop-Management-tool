@@ -1,13 +1,23 @@
 
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Πρότυπα Service</title>
+</head>
+<body>
+
 {% include "garage/navbar.html" %}
 
-{% block content %}
 <h2>Πρότυπα εργασιών / Service</h2>
 
 {% if user.role == "OWNER" %}
-    <a href="{% url 'create_service_template' %}">
-        <button type="button">Νέο πρότυπο</button>
-    </a>
+    <p>
+        <a href="{% url 'create_service_template' %}">
+            <button type="button">Νέο πρότυπο</button>
+        </a>
+    </p>
 {% endif %}
 
 <table>
@@ -22,14 +32,14 @@
         {% for template in templates %}
         <tr>
             <td>
-    {% if user.role == "OWNER" %}
-        <a href="{% url 'service_template_detail' template.template_id %}">
-            {{ template.name }}
-        </a>
-    {% else %}
-        {{ template.name }}
-    {% endif %}
-</td>
+                {% if user.role == "OWNER" %}
+                    <a href="{% url 'service_template_detail' template.template_id %}">
+                        {{ template.name }}
+                    </a>
+                {% else %}
+                    {{ template.name }}
+                {% endif %}
+            </td>
             <td>{{ template.description|default:"-" }}</td>
             <td>
                 {% if template.is_active %}Ενεργό{% else %}Ανενεργό{% endif %}
@@ -42,4 +52,10 @@
         {% endfor %}
     </tbody>
 </table>
-{% endblock %}
+
+<p>
+    <a href="{% url 'home' %}">Επιστροφή στην αρχική</a>
+</p>
+
+</body>
+</html>

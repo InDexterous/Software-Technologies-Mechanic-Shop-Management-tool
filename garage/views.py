@@ -423,6 +423,7 @@ def edit_work_order_diagnosis(request, work_order_id):
     )
 
 
+
 def work_order_list(request):
     if not request.user.is_authenticated:
         return redirect("user_login")
@@ -441,11 +442,6 @@ def work_order_list(request):
         )
     else:
         work_orders = WorkOrders.objects.all()
-
-    work_orders = work_orders.select_related(
-        "vehicle",
-        "vehicle__customer"
-    ).order_by("-work_order_id")
 
     # Κριτήρια αναζήτησης
     order_id = request.GET.get("work_order_id", "").strip()
@@ -485,33 +481,43 @@ def work_order_list(request):
         latin_version = registration_no.translate(greek_to_latin)
         greek_version = registration_no.translate(latin_to_greek)
 
+        work_orders = (
+            work_orders.filter(
+                vehicle__registration_no__icontains=registration_no
+            )
+            | work_orders.filter(
+                vehicle__registration_no__icontains=latin_version
+            )
+            | work_orders.filter(
+                vehicle__registration_no__icontains=greek_version
+            )
+        ).distinct()
+
+    # Τα παρακάτω φίλτρα λειτουργούν ανεξάρτητα από την πινακίδα.
+    if make:
         work_orders = work_orders.filter(
-            vehicle__registration_no__icontains=registration_no
-        ) | work_orders.filter(
-            vehicle__registration_no__icontains=latin_version
-        ) | work_orders.filter(
-            vehicle__registration_no__icontains=greek_version
+            vehicle__make__icontains=make
         )
 
-        work_orders = work_orders.distinct()
+    if model:
+        work_orders = work_orders.filter(
+            vehicle__model__icontains=model
+        )
 
-        if make:
-            work_orders = work_orders.filter(
-                vehicle__make__icontains=make
-            )
+    if customer_name:
+        work_orders = work_orders.filter(
+            vehicle__customer__full_name__icontains=customer_name
+        )
 
-        if model:
-            work_orders = work_orders.filter(
-                vehicle__model__icontains=model
-            )
+    if status in ["PENDING", "COMPLETED", "CANCELLED"]:
+        work_orders = work_orders.filter(
+            status=status
+        )
 
-        if customer_name:
-            work_orders = work_orders.filter(
-                vehicle__customer__full_name__icontains=customer_name
-            )
-
-        if status in ["PENDING", "COMPLETED", "CANCELLED"]:
-            work_orders = work_orders.filter(status=status)
+    work_orders = work_orders.select_related(
+        "vehicle",
+        "vehicle__customer"
+    ).order_by("-work_order_id")
 
     return render(
         request,
@@ -528,6 +534,8 @@ def work_order_list(request):
             },
         },
     )
+
+
 
 
 def add_work_order_part(request, work_order_id):
@@ -569,16 +577,26 @@ def add_work_order_part(request, work_order_id):
 
         if form.is_valid():
             work_order_part = form.save(commit=False)
+
             work_order_part.work_order = work_order
-            work_order_part.unit_price_snapshot = (
-                work_order_part.part.unit_price
-            )
-            work_order_part.save()
+
+            existing_part = WorkOrderParts.objects.filter(
+                work_order=work_order,
+                part=work_order_part.part,
+                work_order_task=work_order_part.work_order_task
+            ).first()
+
+            if existing_part:
+                existing_part.quantity += work_order_part.quantity
+                existing_part.save(update_fields=["quantity"])
+
+
 
             return redirect(
                 "add_work_order_part",
                 work_order_id=work_order_id
             )
+
     else:
         form = WorkOrderPartForm(
             work_order=work_order,
@@ -602,6 +620,7 @@ def add_work_order_part(request, work_order_id):
             "is_mechanic": is_mechanic,
         }
     )
+
 
 
 def complete_work_order(request, work_order_id):

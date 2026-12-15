@@ -1,4 +1,13 @@
 
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Δημιουργία προτύπου Service</title>
+</head>
+<body>
+
 {% include "garage/navbar.html" %}
 
 <h1>Δημιουργία προτύπου Service</h1>
@@ -10,3 +19,10 @@
     <button type="submit">Αποθήκευση</button>
     <a href="{% url 'service_template_list' %}">Ακύρωση</a>
 </form>
+
+<p>
+    <a href="{% url 'home' %}">Επιστροφή στην αρχική</a>
+</p>
+
+</body>
+</html>

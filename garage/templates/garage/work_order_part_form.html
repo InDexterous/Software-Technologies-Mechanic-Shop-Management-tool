@@ -1,4 +1,15 @@
+
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Προσθήκη ανταλλακτικού</title>
+</head>
+<body>
+
 {% include "garage/navbar.html" %}
+
 <h1>Προσθήκη ανταλλακτικού στο δελτίο #{{ work_order.work_order_id }}</h1>
 
 <form method="post">
@@ -35,3 +46,18 @@
         Επιστροφή στη διάγνωση
     </a>
 </p>
+
+<p>
+    <a href="{% url 'view_work_order' work_order.work_order_id %}">
+        Επιστροφή στο δελτίο εργασίας
+    </a>
+</p>
+
+<p>
+    <a href="{% url 'home' %}">
+        Επιστροφή στην αρχική
+    </a>
+</p>
+
+</body>
+</html>

@@ -1,11 +1,14 @@
-{% include "garage/navbar.html" %}
+
 <!DOCTYPE html>
 <html lang="el">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ακύρωση δελτίου εργασίας</title>
 </head>
 <body>
+
+    {% include "garage/navbar.html" %}
 
     <h1>Ακύρωση δελτίου εργασίας #{{ work_order.work_order_id }}</h1>
 
@@ -20,6 +23,14 @@
 
         <button type="submit">Επιβεβαίωση ακύρωσης</button>
     </form>
+
+    <hr>
+
+    <p>
+        <a href="{% url 'view_work_order' work_order.work_order_id %}">
+            Επιστροφή στο δελτίο εργασίας
+        </a>
+    </p>
 
     <p>
         <a href="{% url 'work_order_list' %}">

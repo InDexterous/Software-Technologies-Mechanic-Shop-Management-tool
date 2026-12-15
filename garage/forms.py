@@ -398,6 +398,7 @@ class WorkOrderTaskForm(forms.ModelForm):
 
         return description
 
+
 class WorkOrderPartForm(forms.ModelForm):
     part = forms.ModelChoiceField(
         queryset=Parts.objects.filter(
@@ -444,6 +445,18 @@ class WorkOrderPartForm(forms.ModelForm):
                 WorkOrderTasks.objects.none()
             )
 
+    def validate_unique(self):
+        exclude = self._get_validation_exclusions()
+
+        # Παρακάμπτουμε τον έλεγχο unique_together
+        # για να μπορεί η view να αυξήσει την υπάρχουσα ποσότητα.
+        exclude.add("work_order_task")
+
+        try:
+            self.instance.validate_unique(exclude=exclude)
+        except forms.ValidationError as error:
+            self._update_errors(error)
+
     def clean(self):
         cleaned_data = super().clean()
         work_order_task = cleaned_data.get("work_order_task")
@@ -473,6 +486,7 @@ class WorkOrderPartForm(forms.ModelForm):
             )
 
         return cleaned_data
+
 
 
 

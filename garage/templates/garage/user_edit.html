@@ -1,13 +1,14 @@
 
-{% include "garage/navbar.html" %}
-
 <!DOCTYPE html>
 <html lang="el">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Επεξεργασία χρήστη</title>
 </head>
 <body>
+
+{% include "garage/navbar.html" %}
 
 <h2>Επεξεργασία χρήστη: {{ edited_user.full_name }}</h2>
 
@@ -17,7 +18,11 @@
     <button type="submit">Αποθήκευση αλλαγών</button>
 </form>
 
-<a href="{% url 'user_list' %}">Επιστροφή στη λίστα χρηστών</a>
+<p>
+    <a href="{% url 'user_list' %}">
+        Επιστροφή στη λίστα χρηστών
+    </a>
+</p>
 
 </body>
 </html>

@@ -1,4 +1,6 @@
+
 {% include "garage/navbar.html" %}
+
 <h1>Ολοκλήρωση δελτίου εργασίας #{{ work_order.work_order_id }}</h1>
 
 <p>
@@ -15,6 +17,14 @@
 
     <button type="submit">Ολοκλήρωση δελτίου</button>
 </form>
+
+<hr>
+
+<p>
+    <a href="{% url 'view_work_order' work_order.work_order_id %}">
+        Επιστροφή στο δελτίο εργασίας
+    </a>
+</p>
 
 <p>
     <a href="{% url 'work_order_list' %}">

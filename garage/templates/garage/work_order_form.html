@@ -1,4 +1,4 @@
-{% include "garage/navbar.html" %}
+
 <!DOCTYPE html>
 <html lang="el">
 <head>
@@ -7,6 +7,9 @@
     <title>Νέα εντολή εργασίας</title>
 </head>
 <body>
+
+    {% include "garage/navbar.html" %}
+
     <h1>Νέα εντολή εργασίας</h1>
 
     <form method="post">
@@ -15,5 +18,10 @@
 
         <button type="submit">Δημιουργία εντολής</button>
     </form>
+
+    <p>
+        <a href="{% url 'home' %}">Επιστροφή στην αρχική</a>
+    </p>
+
 </body>
 </html>

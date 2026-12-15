@@ -1,4 +1,13 @@
 
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ιστορικό οχήματος</title>
+</head>
+<body>
+
 {% include "garage/navbar.html" %}
 
 <h2>Ιστορικό οχήματος</h2>
@@ -18,11 +27,13 @@
 {% for order in work_orders %}
     <section>
         <h4>Δελτίο #{{ order.work_order_id }}</h4>
-<p>
-    <a href="{% url 'view_work_order' order.work_order_id %}">
-        Προβολή δελτίου εργασίας
-    </a>
-</p>
+
+        <p>
+            <a href="{% url 'view_work_order' order.work_order_id %}">
+                Προβολή δελτίου εργασίας
+            </a>
+        </p>
+
         <p><strong>Ημερομηνία εισόδου:</strong> {{ order.entry_date|date:"d/m/Y H:i" }}</p>
         <p><strong>Ημερομηνία εξόδου:</strong>
             {% if order.exit_date %}
@@ -89,4 +100,13 @@
     <p>Δεν υπάρχει ιστορικό για το συγκεκριμένο όχημα.</p>
 {% endfor %}
 
-<a href="{% url 'work_order_list' %}">Επιστροφή στα δελτία εργασίας</a>
+<p>
+    <a href="{% url 'work_order_list' %}">Επιστροφή στα δελτία εργασίας</a>
+</p>
+
+<p>
+    <a href="{% url 'home' %}">Επιστροφή στην αρχική</a>
+</p>
+
+</body>
+</html>

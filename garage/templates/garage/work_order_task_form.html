@@ -1,4 +1,16 @@
+
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Προσθήκη εργασίας</title>
+</head>
+
+<body>
+
 {% include "garage/navbar.html" %}
+
 <h1>Προσθήκη εργασίας στο δελτίο #{{ work_order.work_order_id }}</h1>
 
 <form method="post">
@@ -6,20 +18,54 @@
     {{ form.as_p }}
     <button type="submit">Αποθήκευση εργασίας</button>
 </form>
+
+<hr>
+
 <h2>Καταχωρισμένες εργασίες</h2>
 
 {% if tasks %}
     <ul>
         {% for task in tasks %}
             <li>
-    {{ task.task_description }} — {{ task.status }}
-    — Τεχνικός: {{ task.mechanic|default:"Δεν έχει οριστεί" }}
-    — Ώρες: {{ task.hours_worked }}
-</li>
+                <strong>{{ task.task_description }}</strong>
+
+                — Κατάσταση: {{ task.get_status_display|default:task.status }}
+
+                — Τεχνικός:
+                {% if task.mechanic %}
+                    {{ task.mechanic.full_name }}
+                {% elif task.mechanic_name_snapshot %}
+                    <del>{{ task.mechanic_name_snapshot }}</del>
+                    <small>(Διαγραμμένος λογαριασμός)</small>
+                {% else %}
+                    Δεν έχει οριστεί
+                {% endif %}
+
+                — Ώρες: {{ task.hours_worked }}
+            </li>
         {% endfor %}
     </ul>
 {% else %}
     <p>Δεν έχουν καταχωριστεί εργασίες.</p>
 {% endif %}
 
-<a href="{% url 'work_order_list' %}">Επιστροφή στα δελτία</a>
+<hr>
+
+<p>
+    <a href="{% url 'view_work_order' work_order.work_order_id %}">
+        Επιστροφή στο δελτίο εργασίας
+    </a>
+</p>
+
+<p>
+    <a href="{% url 'work_order_list' %}">
+        Επιστροφή στα δελτία
+    </a>
+</p>
+<p>
+    <a href="{% url 'home' %}">
+        Επιστροφή στην αρχική
+    </a>
+</p>
+</body>
+</html>

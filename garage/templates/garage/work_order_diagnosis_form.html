@@ -1,8 +1,23 @@
+
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Διάγνωση δελτίου εργασίας</title>
+</head>
+<body>
+
 {% include "garage/navbar.html" %}
+
 <h1>Διάγνωση δελτίου εργασίας #{{ work_order.work_order_id }}</h1>
 
 {% if not can_edit %}
-    <p><strong>Το δελτίο έχει ολοκληρωθεί. Η διάγνωση είναι μόνο για προβολή.</strong></p>
+    <p>
+        <strong>
+            Το δελτίο έχει ολοκληρωθεί. Η διάγνωση είναι μόνο για προβολή.
+        </strong>
+    </p>
 {% endif %}
 
 <form method="post">
@@ -19,14 +34,17 @@
 {% if tasks %}
     <ul>
         {% for task in tasks %}
-            <li>{{ task.task_description }} — {{ task.status }}</li>
+            <li>
+                {{ task.task_description }}
+                — {{ task.get_status_display|default:task.status }}
+            </li>
         {% endfor %}
     </ul>
 {% else %}
     <p>Δεν έχουν καταχωριστεί εργασίες.</p>
 {% endif %}
 
-{% if can_edit %}
+{% if can_edit and user.role != "MECHANIC" %}
     <p>
         <a href="{% url 'add_work_order_task' work_order.work_order_id %}">
             Προσθήκη εργασίας
@@ -34,6 +52,25 @@
     </p>
 {% endif %}
 
+<hr>
+
 <p>
-    <a href="{% url 'work_order_list' %}">Επιστροφή στα δελτία</a>
+    <a href="{% url 'view_work_order' work_order.work_order_id %}">
+        Επιστροφή στο δελτίο εργασίας
+    </a>
 </p>
+
+<p>
+    <a href="{% url 'work_order_list' %}">
+        Επιστροφή στα δελτία
+    </a>
+</p>
+
+<p>
+    <a href="{% url 'home' %}">
+        Επιστροφή στην αρχική
+    </a>
+</p>
+
+</body>
+</html>

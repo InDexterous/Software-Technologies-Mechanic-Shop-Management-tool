@@ -1,16 +1,26 @@
-{% include "garage/navbar.html" %}
+
 <!DOCTYPE html>
 <html lang="el">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Νέο όχημα</title>
 </head>
 <body>
-    <h1>Νέο όχημα</h1>
-    <form method="post">
-        {% csrf_token %}
-        {{ form.as_p }}
-        <button type="submit">Αποθήκευση οχήματος</button>
-    </form>
+
+{% include "garage/navbar.html" %}
+
+<h1>Νέο όχημα</h1>
+
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Αποθήκευση οχήματος</button>
+</form>
+
+<p>
+    <a href="{% url 'home' %}">Επιστροφή στην αρχική</a>
+</p>
+
 </body>
 </html>

@@ -1,4 +1,4 @@
-{% include "garage/navbar.html" %}
+
 <!DOCTYPE html>
 <html lang="el">
 <head>
@@ -82,7 +82,15 @@
 
 <body>
 
+{% include "garage/navbar.html" %}
+
 <div class="container">
+
+    <p>
+        <a href="{% url 'home' %}">
+            Επιστροφή στην αρχική
+        </a>
+    </p>
 
     <h2>Καταχώριση Εργατικών</h2>
 
@@ -132,7 +140,14 @@
             {% for entry in labor_entries %}
                 <tr>
                     <td>
-                        {{ entry.mechanic.full_name|default:"-" }}
+                        {% if entry.mechanic %}
+                            {{ entry.mechanic.full_name }}
+                        {% elif entry.mechanic_name_snapshot %}
+                            <del>{{ entry.mechanic_name_snapshot }}</del>
+                            <small>(Διαγραμμένος λογαριασμός)</small>
+                        {% else %}
+                            —
+                        {% endif %}
                     </td>
 
                     <td>
@@ -178,6 +193,14 @@
             {% endfor %}
         </tbody>
     </table>
+
+    <hr>
+
+    <p>
+        <a href="{% url 'view_work_order' work_order.work_order_id %}">
+            Επιστροφή στο δελτίο εργασίας
+        </a>
+    </p>
 
 </div>
 

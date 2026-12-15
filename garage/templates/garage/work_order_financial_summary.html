@@ -1,8 +1,9 @@
-{% include "garage/navbar.html" %}
+
 <!DOCTYPE html>
 <html lang="el">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Οικονομική Σύνοψη Εργασίας</title>
 
     <style>
@@ -53,11 +54,14 @@
         .back-link {
             display: inline-block;
             margin-top: 20px;
+            margin-right: 15px;
         }
     </style>
 </head>
 
 <body>
+
+{% include "garage/navbar.html" %}
 
 <div class="container">
 
@@ -81,6 +85,9 @@
             <td>
                 {% if row.entry.mechanic %}
                     {{ row.entry.mechanic.full_name }}
+                {% elif row.entry.mechanic_name_snapshot %}
+                    <del>{{ row.entry.mechanic_name_snapshot }}</del>
+                    <small>(Διαγραμμένος λογαριασμός)</small>
                 {% else %}
                     Δεν έχει οριστεί
                 {% endif %}
@@ -107,7 +114,6 @@
             <td class="amount">{{ labor_total|floatformat:2 }} €</td>
         </tr>
     </table>
-
 
     <h2>2. Αναλυτικά Ανταλλακτικά</h2>
 
@@ -143,7 +149,6 @@
         </tr>
     </table>
 
-
     <h2>3. Οικονομική Σύνοψη</h2>
 
     <table>
@@ -173,8 +178,17 @@
         </tr>
     </table>
 
+    <a class="back-link"
+       href="{% url 'view_work_order' work_order.work_order_id %}">
+        Επιστροφή στο δελτίο εργασίας
+    </a>
+
     <a class="back-link" href="{% url 'work_order_list' %}">
         Επιστροφή στα δελτία εργασίας
+    </a>
+
+    <a class="back-link" href="{% url 'home' %}">
+        Επιστροφή στην αρχική
     </a>
 
 </div>

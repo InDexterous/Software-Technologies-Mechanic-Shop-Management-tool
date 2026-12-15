@@ -1,4 +1,13 @@
 
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Δελτία εργασίας</title>
+</head>
+<body>
+
 {% include "garage/navbar.html" %}
 
 <h1>Δελτία εργασίας</h1>
@@ -84,3 +93,11 @@
         {% endfor %}
     </tbody>
 </table>
+
+<p>
+    <a href="{% url 'home' %}">Επιστροφή στην αρχική</a>
+</p>
+
+</body>
+</html>
+

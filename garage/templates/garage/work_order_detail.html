@@ -1,4 +1,13 @@
 
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Δελτίο εργασίας #{{ work_order.work_order_id }}</title>
+</head>
+<body>
+
 {% include "garage/navbar.html" %}
 
 <h1>Δελτίο εργασίας #{{ work_order.work_order_id }}</h1>
@@ -184,3 +193,12 @@
         Επιστροφή στα δελτία
     </a>
 </p>
+
+<p>
+    <a href="{% url 'home' %}">
+        Επιστροφή στην αρχική
+    </a>
+</p>
+
+</body>
+</html>
